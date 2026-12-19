@@ -1,5 +1,5 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
-const { db, getGuild } = require('../database/db');
+const { db, getGuild, getActivity } = require('../database/db');
 const { resolveTheme } = require('../utils/themes');
 const { fmt } = require('../utils/ui');
 
@@ -31,6 +31,7 @@ module.exports = {
     const settings = getGuild(guildId);
     const theme    = resolveTheme(settings);
     const totals   = stmtTotals.get(guildId);
+    const week     = getActivity(guildId, 7);
 
     const embed = new EmbedBuilder()
       .setColor(theme.primary)
@@ -42,7 +43,7 @@ module.exports = {
         { name: '🎙️ Total voice XP',  value: `**${fmt(totals?.total_voice_xp)}**`,         inline: true },
         { name: '🏅 Top text level',   value: `**${totals?.max_text_level ?? 0}**`,         inline: true },
         { name: '🏅 Top voice level',  value: `**${totals?.max_voice_level ?? 0}**`,        inline: true },
-        { name: '​', value: '​', inline: true },
+        { name: '📆 Last 7 days', inline: true, value: `**${fmt(week.members)}** active\n+${fmt(week.text_xp)} text · +${fmt(week.voice_xp)} voice XP` },
         { name: '💬 Text podium',  value: podium(stmtTopText.all(guildId),  'text_xp',  'text_level'),  inline: true },
         { name: '🎙️ Voice podium', value: podium(stmtTopVoice.all(guildId), 'voice_xp', 'voice_level'), inline: true },
       )

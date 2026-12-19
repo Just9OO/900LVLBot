@@ -14,6 +14,8 @@ const input = (id, label, value, placeholder, required = true) => {
 };
 
 module.exports = {
+  // Reached from /config → Appearance and /theme; the slash command itself is no longer registered.
+  hidden: true,
   data: new SlashCommandBuilder()
     .setName('custom-theme')
     .setDescription('Design your own card theme from three colors (Admin only)')

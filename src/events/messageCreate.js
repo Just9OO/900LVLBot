@@ -1,6 +1,6 @@
 const {
   getUser, saveUser, getGuild, levelFromXp,
-  getActiveBoost, isOnCooldown,
+  getActiveBoost, isOnCooldown, addDailyXp,
 } = require('../database/db');
 const { assignLevelRole }  = require('../utils/roleManager');
 const { announceLevelUp }  = require('../utils/levelUp');
@@ -26,7 +26,9 @@ module.exports = {
     if (isOnCooldown(guildId, userId, (settings.text_cooldown ?? DEFAULT_COOLDOWN_S) * 1000)) return;
 
     // _ignoredChannels and _noXpRoles are pre-parsed Sets in the cache entry
+    // Threads and forum posts inherit the filter of their parent channel.
     if (settings._ignoredChannels.has(message.channel.id)) return;
+    if (message.channel.parentId && settings._ignoredChannels.has(message.channel.parentId)) return;
 
     if (settings._noXpRoles.size > 0) {
       const member = message.member || await message.guild.members.fetch(userId).catch(() => null);
@@ -46,6 +48,7 @@ module.exports = {
     userData.text_level   = levelFromXp(userData.text_xp);
     userData.last_message = Date.now();
     saveUser(userData); // also updates cooldownMap
+    addDailyXp(guildId, userId, 'text', earned);
 
     // ── Level-up (rare — don't slow down the happy path) ───────────────────────
     if (userData.text_level > oldLevel) {

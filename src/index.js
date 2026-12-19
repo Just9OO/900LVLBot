@@ -62,13 +62,18 @@ for (const file of fs.readdirSync(eventsDir).filter(f => f.endsWith('.js'))) {
 // ─── Memory leak prevention ───────────────────────────────────────────────────
 // Clear the cooldown map of entries older than 11 minutes every 10 minutes.
 // Without this it grows unbounded on busy servers.
-const { cooldownMap } = require('./database/db');
+const { cooldownMap, purgeOldDaily, db } = require('./database/db');
 setInterval(() => {
   const cutoff = Date.now() - 660_000; // must outlive the longest configurable cooldown (600s)
   for (const [key, ts] of cooldownMap) {
     if (ts < cutoff) cooldownMap.delete(key);
   }
 }, 10 * 60 * 1000);
+
+// Daily XP rows older than the longest leaderboard period (30 days) are dropped at startup and every 6 hours.
+const purge = () => { try { purgeOldDaily(); } catch (err) { console.error('[Purge] failed:', err.message); } };
+purge();
+setInterval(purge, 6 * 60 * 60 * 1000).unref();
 
 // ─── Graceful shutdown ────────────────────────────────────────────────────────
 process.on('SIGINT',  () => shutdown('SIGINT'));
@@ -77,6 +82,7 @@ process.on('SIGTERM', () => shutdown('SIGTERM'));
 function shutdown(signal) {
   console.log(`\n[${signal}] Shutting down…`);
   client.destroy();
+  try { db.close(); } catch { /* already closed */ }
   process.exit(0);
 }
 

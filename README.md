@@ -93,7 +93,7 @@ Your server, your data, your look.
 
 ## Themes
 
-Browse them live with **`/theme`**: a gallery with previews you can flip through, and (for admins) an **Apply** button. Or apply one directly with **`/set-theme`** — it autocompletes as you type.
+Browse them live with **`/theme`**: a gallery with previews you can flip through, and (for admins) an **Apply** button. Admins can also pick one in **`/setup`** or **`/config` → Appearance**.
 
 | | Theme | Vibe | Background |
 |---|---|---|---|
@@ -183,37 +183,22 @@ If a level-up also awards a role and your message doesn't mention `{role}`, the 
 | Command | What it does |
 |---|---|
 | `/level [user]` | Rank card with text and voice XP, levels, server ranks and role badge |
-| `/leaderboard [type]` | Top 10 as an image, with Text / Voice buttons to flip between them |
-| `/stats` | Server totals plus a text and voice podium |
+| `/leaderboard [type] [period]` | Rankings as an image: all time, this week or this month. Page buttons, Text / Voice toggle and a **Find me** button |
+| `/rewards [user]` | The roles you can unlock, what you already have and how close the next one is |
+| `/stats` | Server totals, a text and voice podium and the last 7 days |
 | `/theme` | Browse every card theme with live previews |
 | `/help` | Interactive help. Admins see every section, members just theirs |
 
-### Admin: setup and appearance
+### Admin
 
 | Command | What it does |
 |---|---|
-| `/config` | **The control panel** (XP, level-ups, appearance, filters) |
-| `/set-theme <theme>` | Apply a preset, or your custom theme |
-| `/custom-theme [background] [primary] [secondary] [style] [name]` | Create or edit your custom theme; no options opens the editor |
-| `/set-channel [channel]` | Where level-ups are announced (omit to post where they happen) |
-| `/set-xp-rate` | View or change multiplier, text range and voice XP |
-| `/ignore-channel <channel>` | Toggle XP in a channel |
-| `/no-xp-role <role>` | Toggle XP for a role |
-
-### Admin: roles and XP
-
-| Command | What it does |
-|---|---|
-| `/setup-roles [type] [mode]` | Create the default level roles |
-| `/manage-roles set <level> <role> [type]` | Map any existing role to a level |
-| `/manage-roles rename <level> <name> [type]` | Rename a level role (renames the Discord role too) |
-| `/manage-roles remove <level> [type]` | Remove a milestone |
-| `/manage-roles list` | Show every configured milestone |
-| `/sync-roles` | Rebuild everyone's roles from their saved level |
-| `/xp-boost start <duration> [multiplier] [label]` | Start a timed boost event, e.g. `2h` |
+| `/setup` | **Start here.** A 30-second wizard: level-up channel, card theme, reward roles |
+| `/config` | **The control panel**: XP & rates, Rewards & Roles, level-up messages, appearance, filters, boosts and a health check |
+| `/xp-boost start <duration> [multiplier] [label]` | Start a timed boost event, e.g. `2h` (also a one-click menu in `/config`) |
 | `/xp-boost stop` · `/xp-boost status` | Cancel it, or see what's running |
 | `/set-xp <user> <type> <level>` | Force a member's level (roles sync too) |
-| `/reset-user <user> <type>` | Wipe text, voice or all XP for a member |
+| `/reset-user <user> <type>` | Wipe text, voice or all XP for a member (their reward roles update too) |
 
 All admin commands are hidden from members by default. The `/config`, `/theme` and `/custom-theme` panels also check permissions again on every click, so only members with **Administrator** or **Manage Server** can change anything.
 
@@ -268,17 +253,16 @@ Slash commands register themselves on startup, so no separate deploy step is nee
 ### 5. First-time server setup
 
 ```
-/setup-roles both        create the default level roles
-/config                  set the level-up channel, XP rates and theme
+/setup                   channel, theme and reward roles in one guided message
 ```
 
-That's it. Everything else is optional.
+That's it. The bot already works with sensible defaults, so every step is optional. Run `/config` later for everything else. When the bot joins a server it posts a short hello pointing admins to `/setup`.
 
 ---
 
 ## Activity roles
 
-`/setup-roles` creates this default set:
+**Create default roles** (in `/setup` or `/config` → Rewards & Roles) creates this set:
 
 | Level | Text role | Voice role |
 |---|---|---|
@@ -289,15 +273,17 @@ That's it. Everything else is optional.
 | 50 | 🔥 Elite | 🎵 Elite |
 | 75 | 💎 Legend | 👑 Voice King |
 
-Rename any of them with `/manage-roles rename`, or point a level at a role you already have with `/manage-roles set`. The bot never touches roles it doesn't manage.
+To use a role you already have, open `/config` → **Rewards & Roles**, pick the role in the menu and type its level. Rename roles in Discord: the bot keeps up automatically. If a reward role is deleted in Discord, it shows as ⚠️ *role missing* until you recreate or replace it. The bot never touches roles it doesn't manage.
 
-**Stack vs single.** In *stack* mode a member at level 35 keeps Newcomer, Chatter, Regular and Veteran. In *single* mode they only hold Veteran. Toggle it under `/config` → **XP & Rates**, then run `/sync-roles` to apply it to existing members.
+**Stack vs single.** In *stack* mode a member at level 35 keeps Newcomer, Chatter, Regular and Veteran. In *single* mode they only hold Veteran. Toggle it under `/config` → **XP & Rates**, then press **Sync everyone** in **Rewards & Roles** to apply it to existing members.
 
 **The bot's role must sit above the level roles** in Server Settings → Roles, or Discord won't let it assign them.
 
 ---
 
 ## How XP works
+
+> **Voice XP (v3):** earned once a minute by people who are unmuted and undeafened, not in the AFK channel, not in an ignored channel and without a no-XP role. By default at least one other person must be in the channel (switch it in `/config` → XP & Rates). Bots never earn XP. Messages in threads follow their parent channel's filter.
 
 | | Default | Change it in |
 |---|---|---|
@@ -384,15 +370,15 @@ npm run dev          # restart on file changes (nodemon)
 │   ├── commands/
 │   │   ├── config.js             /config control panel
 │   │   ├── theme.js              /theme gallery
-│   │   ├── setTheme.js           /set-theme
-│   │   ├── customTheme.js        /custom-theme and its editor
+│   │   ├── setup.js              /setup first-run wizard
+│   │   ├── rewards.js            /rewards
+│   │   ├── customTheme.js        theme editor (opened from /config and /theme)
 │   │   ├── level.js              /level
 │   │   ├── leaderboard.js        /leaderboard
 │   │   ├── stats.js              /stats
 │   │   ├── help.js               /help
-│   │   ├── setupRoles.js · manageRoles.js · syncRoles.js
 │   │   ├── xpBoost.js · setXp.js · resetUser.js
-│   │   └── setChannel.js · setXpRate.js · ignoreChannel.js · noXpRole.js
+│   │   └── (xpBoost.js · setXp.js · resetUser.js above)
 │   ├── events/
 │   │   ├── interactionCreate.js  routes commands, buttons, menus, modals and autocomplete
 │   │   ├── messageCreate.js      text XP
@@ -421,7 +407,7 @@ npm run dev          # restart on file changes (nodemon)
 
 **Interactions** use a `command:action:args` custom ID convention: the first segment picks the command, which handles the rest in its own `component()` or `modal()` function, so adding a panel to a command never touches the router.
 
-**Adding a theme.** Add one line to `PRESET_DEFS` in `src/utils/themes.js` (`id`, `name`, `emoji`, `description`, three colors, `style`) and it appears everywhere: gallery, `/set-theme`, `/config`, and the tests. Keep it to 24 presets or fewer so it fits Discord's 25-option menus (one slot is reserved for a custom theme). **Adding a background style** means one painter function in `cardRenderer.js` and one entry in `STYLES`.
+**Adding a theme.** Add one line to `PRESET_DEFS` in `src/utils/themes.js` (`id`, `name`, `emoji`, `description`, three colors, `style`) and it appears everywhere: gallery, `/setup`, `/config`, and the tests. Keep it to 24 presets or fewer so it fits Discord's 25-option menus (one slot is reserved for a custom theme). **Adding a background style** means one painter function in `cardRenderer.js` and one entry in `STYLES`.
 
 ---
 
@@ -433,7 +419,7 @@ npm run dev          # restart on file changes (nodemon)
 
 **Level-ups aren't showing.** Check `/config` → **Level-up Messages**: the style must not be *Off*, and the bot needs Send Messages and Attach Files in that channel. With no channel set, text level-ups appear in the channel where they happened and voice level-ups go by DM.
 
-**Roles aren't assigned.** The bot needs **Manage Roles** and its role must be above the level roles. Also check `/manage-roles list` that milestones exist.
+**Roles aren't assigned.** The bot needs **Manage Roles** and its role must be above the level roles. Open `/config` → **Overview**: the **Health** field names the exact problem (bot role too low, missing permission, deleted role, unusable channel).
 
 **Cards show boxes instead of emoji.** Card images can only draw characters the host's fonts contain. Role badges have emoji stripped automatically, but a custom name could still contain unusual symbols.
 

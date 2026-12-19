@@ -610,7 +610,7 @@ async function generateLevelUpCard(options) {
 
 const MEDALS = ['#FFC83D', '#C9D1D9', '#E0955A'];
 
-async function generateLeaderboardCard(entries, type, themeOrSettings) {
+async function generateLeaderboardCard(entries, type, themeOrSettings, { offset = 0, periodLabel = '' } = {}) {
   const t = themeOrSettings && themeOrSettings.style && themeOrSettings.primary
     ? themeOrSettings : resolveTheme(themeOrSettings);
   const isVoice = type === 'voice';
@@ -627,14 +627,14 @@ async function generateLeaderboardCard(entries, type, themeOrSettings) {
   drawBackground(ctx, W, totalH, t);
 
   ctx.fillStyle = main; ctx.font = `30px ${DISPLAY}`; ctx.textAlign = 'left';
-  drawSpaced(ctx, `${isVoice ? 'VOICE' : 'TEXT'} LEADERBOARD`, 34, 56, 5);
+  drawSpaced(ctx, `${isVoice ? 'VOICE' : 'TEXT'} LEADERBOARD${periodLabel ? '  ·  ' + periodLabel.toUpperCase() : ''}`, 34, 56, 5);
   ctx.fillStyle = rgba(main, 0.35); ctx.fillRect(34, 70, 832, 2);
 
   for (let i = 0; i < entries.length; i++) {
     const e = entries[i], y = 90 + i * rowH;
     const xp  = isVoice ? e.voice_xp : e.text_xp;
     const lvl = isVoice ? e.voice_level : e.text_level;
-    const medal = i < 3 ? ensureContrast(MEDALS[i], t.bg, 2.2) : null;
+    const medal = offset === 0 && i < 3 ? ensureContrast(MEDALS[i], t.bg, 2.2) : null;
 
     roundRect(ctx, 16, y + 2, 868, rowH - 4, 12);
     ctx.fillStyle = t.isLight
@@ -648,7 +648,7 @@ async function generateLeaderboardCard(entries, type, themeOrSettings) {
 
     ctx.font = `26px ${DISPLAY}`; ctx.textAlign = 'left';
     ctx.fillStyle = medal || t.muted;
-    ctx.fillText(`#${i + 1}`, 34, y + rowH / 2 + 9);
+    ctx.fillText(`#${offset + i + 1}`, 34, y + rowH / 2 + 9);
 
     const tag = e.tag || `User ${String(e.user_id).slice(-4)}`;
     await drawAvatar(ctx, null, 98, y + rowH / 2 - 22, 44, { ...t, primary: medal || main }, tag, avatars[i]);
@@ -657,7 +657,9 @@ async function generateLeaderboardCard(entries, type, themeOrSettings) {
     ctx.fillText(tag.length > 26 ? tag.slice(0, 25) + '…' : tag, 155, y + rowH / 2 + 2);
 
     ctx.fillStyle = t.muted; ctx.font = `15px ${BODY}`; ctx.textAlign = 'right';
-    ctx.fillText(`Level ${lvl}  ·  ${xp.toLocaleString()} XP`, 866, y + rowH / 2 + 2);
+    ctx.fillText(e.period_xp != null
+      ? `+${e.period_xp.toLocaleString()} XP  ·  Level ${lvl}`
+      : `Level ${lvl}  ·  ${xp.toLocaleString()} XP`, 866, y + rowH / 2 + 2);
 
     const curXp = xpInCurrentLevel(xp), maxXp = xpForLevel(lvl);
     drawBar(ctx, 155, y + rowH - 22, 711, 8, maxXp > 0 ? curXp / maxXp : 0, main, other, t);

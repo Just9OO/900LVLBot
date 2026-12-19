@@ -6,10 +6,10 @@ async function deployCommands(clientId, token, guildId) {
   const commandsPath = path.join(__dirname, '../commands');
   const files = fs.readdirSync(commandsPath).filter(f => f.endsWith('.js'));
 
-  const commands = files.map(file => {
-    const cmd = require(path.join(commandsPath, file));
-    return cmd.data.toJSON();
-  });
+  const commands = files
+    .map(file => require(path.join(commandsPath, file)))
+    .filter(cmd => cmd.data && !cmd.hidden) // hidden modules only handle buttons and modals
+    .map(cmd => cmd.data.toJSON());
 
   const rest = new REST({ version: '10' }).setToken(token);
 

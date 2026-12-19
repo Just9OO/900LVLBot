@@ -1,6 +1,6 @@
 {
   "name": "900lvlbot",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "A self-hosted Discord levelling bot with text and voice XP, 17 card themes, custom themes and an in-Discord control panel",
   "main": "src/index.js",
   "scripts": {

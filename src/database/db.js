@@ -61,6 +61,15 @@ db.exec(`
     expires_at INTEGER NOT NULL,
     label      TEXT NOT NULL DEFAULT 'XP Boost'
   );
+  CREATE TABLE IF NOT EXISTS xp_daily (
+    guild_id  TEXT NOT NULL,
+    user_id   TEXT NOT NULL,
+    day       INTEGER NOT NULL,           -- whole days since 1970-01-01 (UTC)
+    text_xp   INTEGER NOT NULL DEFAULT 0,
+    voice_xp  INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (guild_id, user_id, day)
+  ) WITHOUT ROWID;
+  CREATE INDEX IF NOT EXISTS idx_xp_daily_day ON xp_daily (guild_id, day);
   CREATE INDEX IF NOT EXISTS idx_text_xp    ON users (guild_id, text_xp  DESC);
   CREATE INDEX IF NOT EXISTS idx_voice_xp   ON users (guild_id, voice_xp DESC);
   CREATE INDEX IF NOT EXISTS idx_level_roles ON level_roles (guild_id, type, level);
@@ -85,7 +94,14 @@ for (const [column, ddl] of [
   ['text_cooldown',   'INTEGER NOT NULL DEFAULT 60'],      // seconds between XP-earning messages
   ['levelup_mode',    `TEXT NOT NULL DEFAULT 'card'`],     // card | embed | text | off
   ['levelup_message', 'TEXT'],                              // custom template, NULL = default
+  ['voice_need_company', 'INTEGER NOT NULL DEFAULT 1'],     // voice XP only with at least one other person
 ]) ensureColumn('guilds', column, ddl);
+
+// Servers that already existed before the welcome message was introduced must not get it.
+if (!db.prepare(`PRAGMA table_info(guilds)`).all().some(c => c.name === 'welcomed')) {
+  db.exec(`ALTER TABLE guilds ADD COLUMN welcomed INTEGER NOT NULL DEFAULT 0`);
+  db.exec(`UPDATE guilds SET welcomed = 1`);
+}
 
 // v2: servers that had customised the old per-element card colours get an
 // equivalent custom theme, so their cards keep their look after the upgrade.
@@ -176,6 +192,20 @@ const stmts = {
   insertBoost:     db.prepare(`INSERT INTO xp_boosts (guild_id, multiplier, expires_at, label) VALUES (?, ?, ?, ?)`),
   clearBoosts:     db.prepare(`DELETE FROM xp_boosts WHERE guild_id = ?`),
   expireBoosts:    db.prepare(`DELETE FROM xp_boosts WHERE expires_at <= ?`),
+  addDaily: {
+    text:  db.prepare(`INSERT INTO xp_daily (guild_id, user_id, day, text_xp)  VALUES (?, ?, ?, ?)
+                       ON CONFLICT (guild_id, user_id, day) DO UPDATE SET text_xp  = text_xp  + excluded.text_xp`),
+    voice: db.prepare(`INSERT INTO xp_daily (guild_id, user_id, day, voice_xp) VALUES (?, ?, ?, ?)
+                       ON CONFLICT (guild_id, user_id, day) DO UPDATE SET voice_xp = voice_xp + excluded.voice_xp`),
+  },
+  purgeDaily:      db.prepare(`DELETE FROM xp_daily WHERE day < ?`),
+  clearRoleId:     db.prepare(`UPDATE level_roles SET role_id = NULL WHERE guild_id = ? AND role_id = ?`),
+  renameRole:      db.prepare(`UPDATE level_roles SET role_name = ? WHERE guild_id = ? AND role_id = ?`),
+  resetDaily: {
+    text:  db.prepare(`UPDATE xp_daily SET text_xp  = 0 WHERE guild_id = ? AND user_id = ?`),
+    voice: db.prepare(`UPDATE xp_daily SET voice_xp = 0 WHERE guild_id = ? AND user_id = ?`),
+    all:   db.prepare(`DELETE FROM xp_daily WHERE guild_id = ? AND user_id = ?`),
+  },
 };
 
 // ─── Allowlist ────────────────────────────────────────────────────────────────
@@ -185,7 +215,7 @@ const GUILD_UPDATABLE_FIELDS = new Set([
   'text_xp_min', 'text_xp_max', 'voice_xp_rate', 'voice_interval',
   'xp_multiplier', 'ignored_channels', 'ignored_roles', 'no_xp_roles', 'stack_roles',
   'theme_id', 'custom_name', 'custom_bg', 'custom_primary', 'custom_secondary', 'custom_style',
-  'text_cooldown', 'levelup_mode', 'levelup_message',
+  'text_cooldown', 'levelup_mode', 'levelup_message', 'voice_need_company', 'welcomed',
 ]);
 
 // ─── API ──────────────────────────────────────────────────────────────────────
@@ -234,15 +264,96 @@ function updateGuild(guildId, fields) {
   invalidateGuildCache(guildId); // force fresh read next access
 }
 
+// ─── Leaderboards ─────────────────────────────────────────────────────────────
+// Periods: 'all' (lifetime), 'week' (last 7 days) and 'month' (last 30 days, UTC).
+// Column names come from this fixed map, never from user input.
+
+const PERIODS = { all: { label: 'All time', days: 0 }, week: { label: 'This week', days: 7 }, month: { label: 'This month', days: 30 } };
+const COLS = { text: { xp: 'text_xp', level: 'text_level' }, voice: { xp: 'voice_xp', level: 'voice_level' } };
+const PAGE_SIZE = 10;
+
+const dayNumber = (ms = Date.now()) => Math.floor(ms / 86_400_000);
+const sinceDay  = period => dayNumber() - (PERIODS[period].days - 1);
+
+const lbSql = {};
+for (const [type, c] of Object.entries(COLS)) {
+  lbSql[type] = {
+    all: db.prepare(`SELECT user_id, ${c.xp} AS xp, ${c.level} AS level FROM users
+      WHERE guild_id = ? AND ${c.xp} > 0 ORDER BY ${c.xp} DESC, user_id LIMIT ? OFFSET ?`),
+    allCount: db.prepare(`SELECT COUNT(*) AS n FROM users WHERE guild_id = ? AND ${c.xp} > 0`),
+    allRank: db.prepare(`SELECT COUNT(*) + 1 AS rank FROM users WHERE guild_id = @guild AND ${c.xp} > 0
+      AND (${c.xp} > @xp OR (${c.xp} = @xp AND user_id < @user))`),
+    period: db.prepare(`SELECT d.user_id, SUM(d.${c.xp}) AS period_xp, u.${c.xp} AS xp, u.${c.level} AS level
+      FROM xp_daily d JOIN users u ON u.guild_id = d.guild_id AND u.user_id = d.user_id
+      WHERE d.guild_id = ? AND d.day >= ? GROUP BY d.user_id HAVING period_xp > 0
+      ORDER BY period_xp DESC, d.user_id LIMIT ? OFFSET ?`),
+    periodCount: db.prepare(`SELECT COUNT(*) AS n FROM (SELECT user_id FROM xp_daily
+      WHERE guild_id = ? AND day >= ? GROUP BY user_id HAVING SUM(${c.xp}) > 0)`),
+    periodMine: db.prepare(`SELECT COALESCE(SUM(${c.xp}), 0) AS s FROM xp_daily WHERE guild_id = ? AND user_id = ? AND day >= ?`),
+    periodRank: db.prepare(`SELECT COUNT(*) + 1 AS rank FROM (SELECT user_id FROM xp_daily WHERE guild_id = @guild AND day >= @since
+      GROUP BY user_id HAVING SUM(${c.xp}) > @mine OR (SUM(${c.xp}) = @mine AND user_id < @user))`),
+  };
+}
+
+/** Adds XP to today's tally (feeds the weekly and monthly leaderboards). */
+function addDailyXp(guildId, userId, type, amount) {
+  if (amount > 0) stmts.addDaily[type === 'voice' ? 'voice' : 'text'].run(guildId, userId, dayNumber(), amount);
+}
+
+/** One page of a leaderboard: { entries, total, pages, page }. Entries carry xp, level and (for periods) period_xp. */
+function getLeaderboardPage(guildId, type, period = 'all', page = 0) {
+  const t = COLS[type] ? type : 'text';
+  const p = PERIODS[period] ? period : 'all';
+  const q = lbSql[t];
+  const total = (p === 'all' ? q.allCount.get(guildId) : q.periodCount.get(guildId, sinceDay(p))).n;
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const at = Math.min(Math.max(0, page | 0), pages - 1);
+  const rows = p === 'all'
+    ? q.all.all(guildId, PAGE_SIZE, at * PAGE_SIZE)
+    : q.period.all(guildId, sinceDay(p), PAGE_SIZE, at * PAGE_SIZE);
+  return { entries: rows, total, pages, page: at, type: t, period: p };
+}
+
+/** 1-based position in a leaderboard, or null if the member has no XP there. */
+function getPosition(guildId, userId, type, period = 'all') {
+  const t = COLS[type] ? type : 'text';
+  const p = PERIODS[period] ? period : 'all';
+  const q = lbSql[t];
+  if (p === 'all') {
+    const xp = getUser(guildId, userId)[COLS[t].xp];
+    return xp > 0 ? q.allRank.get({ guild: guildId, xp, user: userId }).rank : null;
+  }
+  const since = sinceDay(p);
+  const mine = q.periodMine.get(guildId, userId, since).s;
+  return mine > 0 ? q.periodRank.get({ guild: guildId, since, mine, user: userId }).rank : null;
+}
+
+/** Top rows of the leaderboard (kept for callers that only need the first page). */
 function getLeaderboard(guildId, type) {
-  return type === 'voice'
-    ? stmts.voiceLeaderboard.all(guildId)
-    : stmts.textLeaderboard.all(guildId);
+  return getLeaderboardPage(guildId, type, 'all', 0).entries.map(e => ({
+    user_id: e.user_id, text_xp: e.xp, text_level: e.level, voice_xp: e.xp, voice_level: e.level,
+  }));
 }
 
 function getRank(guildId, userId, type) {
   if (type === 'voice') return stmts.voiceRank.get(guildId, guildId, userId)?.rank ?? 1;
   return stmts.textRank.get(guildId, guildId, userId)?.rank ?? 1;
+}
+
+/** Zeroes the recent-activity tally so a reset member also leaves the weekly boards. */
+function resetDailyXp(guildId, userId, type) {
+  stmts.resetDaily[type === 'text' || type === 'voice' ? type : 'all'].run(guildId, userId);
+}
+
+/** XP earned by the whole server in the last N days, plus how many members were active. */
+function getActivity(guildId, days = 7) {
+  return db.prepare(`SELECT COUNT(DISTINCT user_id) AS members, COALESCE(SUM(text_xp), 0) AS text_xp, COALESCE(SUM(voice_xp), 0) AS voice_xp
+    FROM xp_daily WHERE guild_id = ? AND day >= ?`).get(guildId, dayNumber() - days + 1);
+}
+
+/** Drops daily rows older than 45 days (the longest period is 30). */
+function purgeOldDaily() {
+  return stmts.purgeDaily.run(dayNumber() - 45).changes;
 }
 
 // ─── Level roles ──────────────────────────────────────────────────────────────
@@ -261,6 +372,16 @@ function setLevelRole(guildId, level, roleId, roleName, type = 'text') {
 
 function removeLevelRole(guildId, level, type = 'text') {
   stmts.deleteLevelRole.run(guildId, level, type);
+}
+
+/** A Discord role was deleted: keep the milestone but mark its role as missing. */
+function clearDeletedRole(guildId, roleId) {
+  return stmts.clearRoleId.run(guildId, roleId).changes;
+}
+
+/** A Discord role was renamed: keep the name on rank cards current. */
+function syncRoleName(guildId, roleId, name) {
+  return stmts.renameRole.run(name, guildId, roleId).changes;
 }
 
 function getRolesForLevel(guildId, level, type, stackRoles = true) {
@@ -312,7 +433,8 @@ function isOnCooldown(guildId, userId, cooldownMs) {
 module.exports = {
   cooldownMap,
   db, getUser, saveUser, getGuild, updateGuild,
-  getLeaderboard, getRank,
+  getLeaderboard, getLeaderboardPage, getPosition, getRank, addDailyXp, resetDailyXp, getActivity, purgeOldDaily,
+  PERIODS, PAGE_SIZE, dayNumber, clearDeletedRole, syncRoleName,
   xpForLevel, totalXpForLevel, levelFromXp, xpInCurrentLevel,
   getLevelRoles, getAllLevelRoles, setLevelRole, removeLevelRole, getRolesForLevel,
   getActiveBoost, createBoost, clearBoosts,

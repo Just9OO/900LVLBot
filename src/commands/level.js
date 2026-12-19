@@ -1,4 +1,6 @@
-const { SlashCommandBuilder, AttachmentBuilder } = require('discord.js');
+const { SlashCommandBuilder, AttachmentBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+const { leaderboardPayload, rewardsPayload } = require('../utils/views');
+const { EPHEMERAL } = require('../utils/ui');
 const { getUser, getGuild, getRank, getRolesForLevel } = require('../database/db');
 const { generateLevelCard } = require('../utils/cardRenderer');
 
@@ -39,6 +41,21 @@ module.exports = {
     });
 
     const attachment = new AttachmentBuilder(buffer, { name: 'level-card.png' });
-    await interaction.editReply({ files: [attachment] });
+    const buttons = new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId('level:lb').setLabel('Leaderboard').setEmoji('🏆').setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId(`level:rewards:${target.id}`).setLabel('Rewards').setEmoji('🎁').setStyle(ButtonStyle.Secondary),
+    );
+    await interaction.editReply({ files: [attachment], components: [buttons] });
+  },
+
+  // level:lb · level:rewards:<userId> — answered privately so the channel stays tidy.
+  async component(interaction) {
+    const [, action, userId] = interaction.customId.split(':');
+    await interaction.deferReply({ flags: EPHEMERAL });
+    if (action === 'lb') {
+      return interaction.editReply(await leaderboardPayload(interaction, { ownerId: interaction.user.id }));
+    }
+    const target = await interaction.client.users.fetch(userId).catch(() => interaction.user);
+    return interaction.editReply(rewardsPayload(interaction, target, 'text'));
   },
 };

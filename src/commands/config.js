@@ -3,7 +3,13 @@ const {
   StringSelectMenuBuilder, StringSelectMenuOptionBuilder, ChannelSelectMenuBuilder, RoleSelectMenuBuilder,
   ChannelType, ModalBuilder, TextInputBuilder, TextInputStyle, AttachmentBuilder, EmbedBuilder,
 } = require('discord.js');
-const { getGuild, updateGuild, getAllLevelRoles, getActiveBoost } = require('../database/db');
+const {
+  db, getGuild, updateGuild, getAllLevelRoles, getLevelRoles, setLevelRole, removeLevelRole,
+  getActiveBoost, createBoost, clearBoosts,
+} = require('../database/db');
+const { createDefaultRoles, syncEveryone } = require('../utils/roleManager');
+const { checkHealth, summarize, inspectGuild } = require('../utils/health');
+const { suggestLevel } = require('../utils/rewards');
 const { totalXpForLevel } = require('../utils/xpMath');
 const T = require('../utils/themes');
 const { EPHEMERAL, canManage, fmt } = require('../utils/ui');
@@ -16,6 +22,7 @@ const DEFAULTS = { xp_multiplier: 1.0, text_xp_min: 15, text_xp_max: 25, voice_x
 const PAGES = [
   { id: 'overview',   label: 'Overview',          emoji: '🏠', description: 'Everything at a glance' },
   { id: 'xp',         label: 'XP & Rates',        emoji: '⚡', description: 'Rates, cooldown and role stacking' },
+  { id: 'roles',      label: 'Rewards & Roles',   emoji: '🎭', description: 'Roles members unlock at each level' },
   { id: 'announce',   label: 'Level-up Messages', emoji: '📣', description: 'Channel, style and message text' },
   { id: 'appearance', label: 'Appearance',        emoji: '🎨', description: 'Card themes and custom colors' },
   { id: 'filters',    label: 'Filters',           emoji: '🚫', description: 'Channels and roles that earn no XP' },
@@ -30,11 +37,20 @@ const MODES = {
 
 // Which page each action belongs to, so the panel re-renders where the admin was.
 const ACTION_PAGE = {
-  stack: 'xp', resetrates: 'xp',
+  stack: 'xp', resetrates: 'xp', company: 'xp', boost: 'xp', stopboost: 'xp',
+  rtype: 'roles', roledefaults: 'roles', roledel: 'roles', sync: 'roles', syncgo: 'roles', synccancel: 'roles',
   channel: 'announce', clearchan: 'announce', mode: 'announce', resetmsg: 'announce',
   theme: 'appearance',
   ignored: 'filters', noxp: 'filters',
 };
+
+const BOOSTS = [
+  { id: '1.5:1',  label: '1.5× for 1 hour' },
+  { id: '2:1',    label: '2× for 1 hour' },
+  { id: '2:6',    label: '2× for 6 hours' },
+  { id: '2:24',   label: '2× for 24 hours' },
+  { id: '3:1',    label: '3× for 1 hour' },
+];
 
 const row = (...components) => new ActionRowBuilder().addComponents(...components);
 const list = (items, max = 12) => items.length
@@ -43,7 +59,7 @@ const list = (items, max = 12) => items.length
 
 // ─── Panel ───────────────────────────────────────────────────────────────────
 
-async function panel(interaction, page = 'overview', notice = null) {
+async function panel(interaction, page = 'overview', notice = null, ctx = {}) {
   const guild = interaction.guild;
   const s = getGuild(guild.id);
   const t = T.resolveTheme(s);
@@ -81,7 +97,7 @@ async function panel(interaction, page = 'overview', notice = null) {
           `💬 ${roles.filter(r => r.type === 'text').length} text · 🎙️ ${roles.filter(r => r.type === 'voice').length} voice\n` +
           `Stacking **${s.stack_roles ? 'on' : 'off'}**` },
         { name: '🚫 Filters', inline: true, value: `${s._ignoredChannels.size} ignored channel(s)\n${s._noXpRoles.size} no-XP role(s)` },
-        { name: '​', value: '​', inline: true },
+        { name: '🩺 Health', value: summarize(checkHealth(inspectGuild(guild, s, getAllLevelRoles(guild.id)))).slice(0, 1000), inline: true },
       );
     components.push(row(nav));
   }
@@ -95,14 +111,59 @@ async function panel(interaction, page = 'overview', notice = null) {
         { name: 'XP needed (total)', inline: true, value:
           [5, 10, 25, 50, 75].map(l => `Level **${l}** → ${fmt(totalXpForLevel(l))}`).join('\n') },
         { name: 'Roles', inline: true, value: s.stack_roles ? 'Stacking: members **keep** every role they earn.' : 'Single: members only keep their **highest** role.' },
+        { name: 'Voice XP', inline: true, value: s.voice_need_company
+          ? 'Only **with company**: at least one other person must be in the channel. Muted, deafened and AFK members earn nothing.'
+          : 'Earned **even alone**. Muted, deafened and AFK members still earn nothing.' },
       );
     if (boost) embed.addFields({ name: '🚀 Boost active', value: `**${boost.multiplier}×** until <t:${Math.floor(boost.expires_at / 1000)}:R> — it replaces the multiplier while it lasts.` });
     components.push(row(nav), row(
       new ButtonBuilder().setCustomId('config:rates').setLabel('Edit rates').setEmoji('✏️').setStyle(ButtonStyle.Primary),
       new ButtonBuilder().setCustomId('config:stack').setLabel(`Role stacking: ${s.stack_roles ? 'ON' : 'OFF'}`).setEmoji('🎭')
         .setStyle(s.stack_roles ? ButtonStyle.Success : ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId('config:company').setLabel(`Voice needs company: ${s.voice_need_company ? 'ON' : 'OFF'}`).setEmoji('🎙️')
+        .setStyle(s.voice_need_company ? ButtonStyle.Success : ButtonStyle.Secondary),
       new ButtonBuilder().setCustomId('config:resetrates').setLabel('Reset rates').setEmoji('♻️').setStyle(ButtonStyle.Danger),
+    ), row(
+      new StringSelectMenuBuilder().setCustomId('config:boost').setPlaceholder(boost ? 'Replace the running boost…' : '🚀 Start an XP boost event…')
+        .addOptions(BOOSTS.map(b => new StringSelectMenuOptionBuilder().setLabel(b.label).setValue(b.id))),
     ));
+    if (boost) components.push(row(new ButtonBuilder().setCustomId('config:stopboost').setLabel('Stop the boost').setEmoji('⏹️').setStyle(ButtonStyle.Danger)));
+  }
+
+  if (page === 'roles') {
+    const type = ctx.rtype === 'voice' ? 'voice' : 'text';
+    const rows = getLevelRoles(guild.id, type);
+    const ok = r => r.role_id && guild.roles.cache.has(r.role_id);
+    let lines = '', shown = 0;
+    for (const r of rows) {
+      const line = `Level **${r.level}** · ${ok(r) ? `<@&${r.role_id}>` : `**${r.role_name}** ⚠️ *role missing*`}\n`;
+      if (lines.length + line.length > 940) break;
+      lines += line; shown++;
+    }
+    if (shown < rows.length) lines += `…and ${rows.length - shown} more`;
+    const tracked = db.prepare('SELECT COUNT(*) AS n FROM users WHERE guild_id = ?').get(guild.id).n;
+    embed.setDescription('Members unlock these roles by reaching a level. **Pick a role below** to add it or move it to another level.')
+      .addFields(
+        { name: `${type === 'voice' ? '🎙️ Voice' : '💬 Text'} rewards (${rows.length})`, value: lines || '*None yet. Press **Create default roles** to get a ready-made set.*' },
+        { name: '🩺 Health', value: summarize(checkHealth(inspectGuild(guild, s, getAllLevelRoles(guild.id))), 900) },
+      );
+
+    const tabs = [
+      new ButtonBuilder().setCustomId('config:rtype:text').setLabel('Text').setEmoji('💬').setStyle(type === 'text' ? ButtonStyle.Primary : ButtonStyle.Secondary).setDisabled(type === 'text'),
+      new ButtonBuilder().setCustomId('config:rtype:voice').setLabel('Voice').setEmoji('🎙️').setStyle(type === 'voice' ? ButtonStyle.Primary : ButtonStyle.Secondary).setDisabled(type === 'voice'),
+    ];
+    const actions = ctx.confirmSync
+      ? [new ButtonBuilder().setCustomId(`config:syncgo:${type}`).setLabel(`Yes, update ${tracked} member(s)`).setEmoji('✅').setStyle(ButtonStyle.Danger),
+         new ButtonBuilder().setCustomId(`config:synccancel:${type}`).setLabel('Cancel').setStyle(ButtonStyle.Secondary)]
+      : [new ButtonBuilder().setCustomId(`config:roledefaults:${type}`).setLabel('Create default roles').setEmoji('✨').setStyle(rows.length ? ButtonStyle.Secondary : ButtonStyle.Primary),
+         new ButtonBuilder().setCustomId(`config:sync:${type}`).setLabel('Sync everyone').setEmoji('🔄').setStyle(ButtonStyle.Secondary).setDisabled(!rows.length)];
+    components.push(row(nav), row(...tabs, ...actions),
+      row(new RoleSelectMenuBuilder().setCustomId(`config:rolepick:${type}`).setPlaceholder('➕ Add or move a reward: pick a role…').setMinValues(1).setMaxValues(1)));
+    if (rows.length) {
+      components.push(row(new StringSelectMenuBuilder().setCustomId(`config:roledel:${type}`).setPlaceholder('➖ Remove a reward…')
+        .addOptions(rows.slice(0, 25).map(r => new StringSelectMenuOptionBuilder().setLabel(`Level ${r.level} · ${r.role_name}`.slice(0, 100)).setValue(String(r.level))))));
+    }
+    if (ctx.confirmSync) embed.addFields({ name: '⚠️ Confirm', value: 'This re-applies reward roles to every tracked member (adds missing ones, removes ones they should not have). It can take a while on big servers.' });
   }
 
   if (page === 'announce') {
@@ -160,7 +221,7 @@ async function panel(interaction, page = 'overview', notice = null) {
   if (page === 'filters') {
     const chans = [...s._ignoredChannels].filter(id => guild.channels.cache.has(id));
     const roles = [...s._noXpRoles].filter(id => guild.roles.cache.has(id));
-    embed.setDescription('Channels and roles that **don\'t** earn XP. Choose from the menus — the selection replaces the current list.')
+    embed.setDescription('Text, voice and forum channels, and roles, that **don\'t** earn XP. Threads follow their parent channel. Choose from the menus — the selection replaces the current list.')
       .addFields(
         { name: `🔇 Ignored channels (${chans.length})`, value: list(chans.map(id => `<#${id}>`)) },
         { name: `🚫 No-XP roles (${roles.length})`, value: list(roles.map(id => `<@&${id}>`)) },
@@ -168,7 +229,8 @@ async function panel(interaction, page = 'overview', notice = null) {
 
     const chanSel = new ChannelSelectMenuBuilder()
       .setCustomId('config:ignored').setPlaceholder('Channels that earn no XP…')
-      .setChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement).setMinValues(0).setMaxValues(25);
+      .setChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildVoice, ChannelType.GuildStageVoice, ChannelType.GuildForum)
+      .setMinValues(0).setMaxValues(25);
     if (chans.length) chanSel.setDefaultChannels(chans.slice(0, 25));
     const roleSel = new RoleSelectMenuBuilder()
       .setCustomId('config:noxp').setPlaceholder('Roles that earn no XP…').setMinValues(0).setMaxValues(25);
@@ -225,8 +287,8 @@ function parseRates(f) {
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('config')
-    .setDescription('Open the server configuration panel (Admin only)')
-    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+    .setDescription('Open the settings panel (Manage Server)')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
 
   async execute(interaction) {
     await interaction.deferReply({ flags: EPHEMERAL });
@@ -237,9 +299,10 @@ module.exports = {
     if (!canManage(interaction)) {
       return interaction.reply({ content: '🔒 You need the **Manage Server** permission to change settings.', flags: EPHEMERAL });
     }
-    const action  = interaction.customId.split(':')[1];
+    const [, action, arg] = interaction.customId.split(':');
     const guildId = interaction.guildId;
     const s       = getGuild(guildId);
+    const rtype   = arg === 'voice' ? 'voice' : 'text';
 
     // These open another message or a modal instead of editing the panel.
     if (action === 'rates')   return interaction.showModal(ratesModal(s));
@@ -247,9 +310,22 @@ module.exports = {
     if (action === 'custom')  { await interaction.deferReply({ flags: EPHEMERAL }); return interaction.editReply(await editorPayload(interaction)); }
     if (action === 'gallery') { await interaction.deferReply({ flags: EPHEMERAL }); return interaction.editReply(await galleryPayload(interaction, 'all')); }
 
+    if (action === 'rolepick') {
+      const role = interaction.roles?.first() ?? interaction.guild.roles.cache.get(interaction.values[0]);
+      if (!role || role.id === interaction.guildId || role.managed) {
+        return interaction.reply({ content: '❌ That role can\'t be used: **@everyone** and bot/integration roles can\'t be handed out as rewards.', flags: EPHEMERAL });
+      }
+      const current = getLevelRoles(guildId, rtype);
+      const mine = current.find(r => r.role_id === role.id);
+      return interaction.showModal(new ModalBuilder().setCustomId(`config:rolelevel:${rtype}:${role.id}`)
+        .setTitle(`Reward: ${role.name}`.slice(0, 45))
+        .addComponents(field('level', 'Unlocked at level (1 – 100)', mine ? mine.level : suggestLevel(current), '10', TextInputStyle.Short, 3)));
+    }
+
     await interaction.deferUpdate();
     let page = ACTION_PAGE[action] || 'overview';
     let notice = null;
+    const ctx = { rtype };
 
     switch (action) {
       case 'page':
@@ -257,8 +333,49 @@ module.exports = {
         break;
       case 'stack':
         updateGuild(guildId, { stack_roles: s.stack_roles ? 0 : 1 });
-        notice = `🎭 Role stacking **${s.stack_roles ? 'off' : 'on'}**. Run \`/sync-roles\` to apply it to existing members.`;
+        notice = `🎭 Role stacking **${s.stack_roles ? 'off' : 'on'}**. Open **Rewards & Roles → Sync everyone** to apply it to existing members.`;
         break;
+      case 'company':
+        updateGuild(guildId, { voice_need_company: s.voice_need_company ? 0 : 1 });
+        notice = s.voice_need_company ? '🎙️ Voice XP is now earned **even alone**.' : '🎙️ Voice XP now needs **at least one other person** in the channel.';
+        break;
+      case 'boost': {
+        const b = BOOSTS.find(x => x.id === interaction.values[0]);
+        if (b) { const [m, h] = b.id.split(':').map(Number); createBoost(guildId, m, h * 3600_000, 'Config panel'); notice = `🚀 XP boost started: **${b.label}**.`; }
+        break;
+      }
+      case 'stopboost':
+        clearBoosts(guildId);
+        notice = '⏹️ XP boost stopped.';
+        break;
+      case 'rtype':
+        break;
+      case 'roledefaults': {
+        const r = await createDefaultRoles(interaction.guild, rtype);
+        const made = r.created.length + r.reused.length;
+        notice = r.failed.length
+          ? `⚠️ Couldn't create: ${r.failed.join(', ')}. The bot needs **Manage Roles**.`
+          : made ? `✨ ${made} role(s) added. Press **Sync everyone** to hand them to existing members.` : '✨ The defaults already exist.';
+        break;
+      }
+      case 'roledel': {
+        const level = Number(interaction.values[0]);
+        removeLevelRole(guildId, level, rtype);
+        notice = `➖ Level ${level} reward removed from the list. The Discord role itself was not deleted.`;
+        break;
+      }
+      case 'sync':
+        ctx.confirmSync = true;
+        break;
+      case 'synccancel':
+        break;
+      case 'syncgo': {
+        await interaction.editReply({ content: '🔄 Updating members… this message will change when it is done.', components: [] });
+        const r = await syncEveryone(interaction.guild, s, ({ done, total }) =>
+          interaction.editReply({ content: `🔄 Updating members… ${done}/${total}` }).catch(() => {}));
+        notice = `🔄 Synced **${r.synced}** member(s)` + (r.skipped ? `, ${r.skipped} left the server` : '') + (r.failed ? `, ⚠️ ${r.failed} could not be updated (check the health report)` : '') + '.';
+        break;
+      }
       case 'resetrates':
         updateGuild(guildId, DEFAULTS);
         notice = '♻️ XP rates reset to defaults.';
@@ -296,7 +413,7 @@ module.exports = {
         break;
     }
 
-    return interaction.editReply(await panel(interaction, page, notice));
+    return interaction.editReply(await panel(interaction, page, notice, ctx));
   },
 
   async modal(interaction) {
@@ -305,7 +422,7 @@ module.exports = {
     }
     const action = interaction.customId.split(':')[1];
     const f = id => interaction.fields.getTextInputValue(id);
-    let page, notice;
+    let page, notice, ctx = {};
 
     if (action === 'rates') {
       const { values, errors } = parseRates(f);
@@ -317,12 +434,25 @@ module.exports = {
       if (!template) return interaction.reply({ content: '❌ The message can\'t be empty.', flags: EPHEMERAL });
       updateGuild(interaction.guildId, { levelup_message: template === DEFAULT_TEMPLATE ? null : template.slice(0, MAX_TEMPLATE_LENGTH) });
       page = 'announce'; notice = '✅ Level-up message saved.';
+    } else if (action === 'rolelevel') {
+      const [, , t, roleId] = interaction.customId.split(':');
+      const type = t === 'voice' ? 'voice' : 'text';
+      const level = Number(String(f('level')).trim());
+      const role = interaction.guild.roles.cache.get(roleId);
+      if (!Number.isInteger(level) || level < 1 || level > 100) return interaction.reply({ content: '❌ Level must be a whole number from 1 to 100.', flags: EPHEMERAL });
+      if (!role) return interaction.reply({ content: '❌ That role no longer exists.', flags: EPHEMERAL });
+      const existing = getLevelRoles(interaction.guildId, type);
+      for (const r of existing) if (r.role_id === roleId && r.level !== level) removeLevelRole(interaction.guildId, r.level, type);
+      const replaced = existing.find(r => r.level === level && r.role_id !== roleId);
+      setLevelRole(interaction.guildId, level, role.id, role.name, type);
+      page = 'roles'; ctx = { rtype: type };
+      notice = `✅ <@&${role.id}> unlocks at level **${level}**${replaced ? ` (replaced **${replaced.role_name}**)` : ''}. Press **Sync everyone** to hand it to existing members.`;
     } else {
       return;
     }
 
     if (interaction.isFromMessage()) await interaction.deferUpdate();
     else await interaction.deferReply({ flags: EPHEMERAL });
-    await interaction.editReply(await panel(interaction, page, notice));
+    await interaction.editReply(await panel(interaction, page, notice, ctx));
   },
 };
