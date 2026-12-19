@@ -12,14 +12,14 @@ module.exports = {
   name: 'messageCreate',
 
   async execute(message, client) {
-    // ── Cheap early exits (no DB reads) ────────────────────────────────────────
+    // Cheap early exits (no DB reads)
     if (message.author.bot || !message.guild || message.system) return;
     if (message.content.length < MIN_LENGTH) return;
 
     const guildId = message.guild.id;
     const userId  = message.author.id;
 
-    // ── Guild settings (cached — no DB read if recently fetched) ───────────────
+    // Guild settings (cached — no DB read if recently fetched)
     const settings = getGuild(guildId);
 
     // Cooldown check from memory — zero DB reads for the common case
@@ -35,7 +35,7 @@ module.exports = {
       if (member && [...settings._noXpRoles].some(r => member.roles.cache.has(r))) return;
     }
 
-    // ── XP calculation ─────────────────────────────────────────────────────────
+    // XP calculation
     const boost      = getActiveBoost(guildId); // cached — no DB hit most of the time
     const multiplier = boost ? boost.multiplier : settings.xp_multiplier;
     const base       = settings.text_xp_min +
@@ -50,7 +50,7 @@ module.exports = {
     saveUser(userData); // also updates cooldownMap
     addDailyXp(guildId, userId, 'text', earned);
 
-    // ── Level-up (rare — don't slow down the happy path) ───────────────────────
+    // Level-up (rare — don't slow down the happy path)
     if (userData.text_level > oldLevel) {
       // Defer the heavy work (card render, role assignment, Discord API) so
       // the message handler returns immediately and doesn't block the event loop

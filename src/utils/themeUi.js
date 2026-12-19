@@ -10,16 +10,16 @@ const {
 const { getGuild, updateGuild } = require('../database/db');
 const T = require('./themes');
 const { generateThemePreview, generateThemeSheet } = require('./cardRenderer');
-const { dot, canManage } = require('./ui');
+const { canManage } = require('./ui');
 
-const styleOf = id => T.STYLES.find(s => s.id === id) || { emoji: '🎨', label: id };
-const styleText = id => { const s = styleOf(id); return `${s.emoji} ${s.label}`; };
+const styleOf = id => T.STYLES.find(s => s.id === id) || { label: id };
+const styleText = id => { const s = styleOf(id); return s.label; };
 
 function paletteLines(t) {
   return [
-    `${dot(t.bg)} Background  \`${t.bg}\``,
-    `${dot(t.primary)} Primary  \`${t.primary}\``,
-    `${dot(t.secondary)} Secondary  \`${t.secondary}\``,
+    `Background  \`${t.bg}\``,
+    `Primary  \`${t.primary}\``,
+    `Secondary  \`${t.secondary}\``,
   ].join('\n');
 }
 
@@ -27,11 +27,10 @@ function themeOption(t, selected) {
   return new StringSelectMenuOptionBuilder()
     .setLabel(t.name).setValue(t.id)
     .setDescription((t.description || styleOf(t.style).label).slice(0, 100))
-    .setEmoji(t.emoji)
     .setDefault(!!selected);
 }
 
-// ─── Gallery ─────────────────────────────────────────────────────────────────
+// Gallery
 
 /**
  * @param view 'all' for the overview sheet, or a theme index.
@@ -49,9 +48,9 @@ async function galleryPayload(interaction, view = 'all', notice = null) {
   if (idx === -1) {
     file = new AttachmentBuilder(await generateThemeSheet(settings), { name: 'themes.png' });
     embed.setColor(active.primary)
-      .setTitle('🎨 Card Themes')
+      .setTitle('Card Themes')
       .setDescription(
-        `**${themes.length} themes** to choose from. Your server is using ${active.emoji} **${active.name}**.\n` +
+        `**${themes.length} themes** to choose from. Your server is using **${active.name}**.\n` +
         `Pick one from the menu to see it up close${manager ? ', then apply it with one click.' : '.'}`)
       .setImage('attachment://themes.png')
       .setFooter({ text: manager ? 'Want your own colors? Press Custom.' : 'Ask an admin to apply a theme.' });
@@ -59,12 +58,12 @@ async function galleryPayload(interaction, view = 'all', notice = null) {
     const t = themes[idx];
     file = new AttachmentBuilder(await generateThemePreview(t), { name: 'preview.png' });
     embed.setColor(t.primary)
-      .setTitle(`${t.emoji} ${t.name}`)
+      .setTitle(`${t.name}`)
       .setDescription(t.description)
       .addFields(
         { name: 'Palette', value: paletteLines(t), inline: true },
         { name: 'Style',   value: styleText(t.style), inline: true },
-        { name: 'Status',  value: t.id === active.id ? '✅ Active on this server' : 'Not active', inline: true },
+        { name: 'Status',  value: t.id === active.id ? 'Active on this server' : 'Not active', inline: true },
       )
       .setImage('attachment://preview.png')
       .setFooter({ text: `Theme ${idx + 1} of ${themes.length}` });
@@ -79,17 +78,17 @@ async function galleryPayload(interaction, view = 'all', notice = null) {
   const next = idx === -1 || idx >= themes.length - 1 ? 0 : idx + 1;
   const buttons = [
     new ButtonBuilder().setCustomId(`theme:go:${prev}`).setLabel('◀').setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId('theme:go:all').setLabel('Overview').setEmoji('🗂️').setStyle(ButtonStyle.Secondary).setDisabled(idx === -1),
+    new ButtonBuilder().setCustomId('theme:go:all').setLabel('Overview').setStyle(ButtonStyle.Secondary).setDisabled(idx === -1),
     new ButtonBuilder().setCustomId(`theme:go:${next}`).setLabel('▶').setStyle(ButtonStyle.Secondary),
   ];
   if (manager) {
     if (idx >= 0) {
       const isActive = themes[idx].id === active.id;
       buttons.push(new ButtonBuilder().setCustomId(`theme:apply:${themes[idx].id}`)
-        .setLabel(isActive ? 'Applied' : 'Apply theme').setEmoji(isActive ? '✅' : '🎯')
+        .setLabel(isActive ? 'Applied' : 'Apply theme')
         .setStyle(ButtonStyle.Success).setDisabled(isActive));
     }
-    buttons.push(new ButtonBuilder().setCustomId('theme:custom').setLabel('Custom').setEmoji('🎨').setStyle(ButtonStyle.Primary));
+    buttons.push(new ButtonBuilder().setCustomId('theme:custom').setLabel('Custom').setStyle(ButtonStyle.Primary));
   }
 
   return {
@@ -101,7 +100,7 @@ async function galleryPayload(interaction, view = 'all', notice = null) {
   };
 }
 
-// ─── Custom theme: persistence ───────────────────────────────────────────────
+// Custom theme: persistence
 
 function customBase(settings) {
   if (T.hasCustom(settings)) {
@@ -148,7 +147,7 @@ function parseColors(raw) {
   return { values, errors };
 }
 
-// ─── Custom theme: editor message ────────────────────────────────────────────
+// Custom theme: editor message
 
 async function editorPayload(interaction, notice = null) {
   const settings     = getGuild(interaction.guildId);
@@ -163,10 +162,10 @@ async function editorPayload(interaction, notice = null) {
 
   const embed = new EmbedBuilder()
     .setColor(shown.primary)
-    .setTitle('🎨 Custom Theme Editor')
+    .setTitle('Custom Theme Editor')
     .setDescription(
       (has
-        ? (customActive ? '✅ **Active** on your server.' : '⏸️ **Saved, but not active.** Press **Apply** to use it.')
+        ? (customActive ? '**Active** on your server.' : '**Saved, but not active.** Press **Apply** to use it.')
         : `You haven't made a custom theme yet. The preview shows **${active.name}** as a starting point.`) +
       '\n\nPick **three colors** and a background style — everything else is worked out for you.')
     .addFields(
@@ -180,7 +179,7 @@ async function editorPayload(interaction, notice = null) {
   const adjusted = has && (shown.primary !== T.parseColor(raw.primary) || shown.secondary !== T.parseColor(raw.secondary));
   if (adjusted) {
     embed.addFields({
-      name: '⚠️ Auto-adjusted',
+      name: 'Auto-adjusted',
       value: 'Some colors were lightened or darkened automatically so text stays readable on your background.',
     });
   }
@@ -196,14 +195,14 @@ async function editorPayload(interaction, notice = null) {
     .setCustomId('custom-theme:style')
     .setPlaceholder('Background style…')
     .addOptions(T.STYLES.map(s => new StringSelectMenuOptionBuilder()
-      .setLabel(s.label).setValue(s.id).setDescription(s.description).setEmoji(s.emoji).setDefault(s.id === shown.style)));
+      .setLabel(s.label).setValue(s.id).setDescription(s.description).setDefault(s.id === shown.style)));
 
   const buttons = [
-    new ButtonBuilder().setCustomId('custom-theme:edit').setLabel('Edit colors').setEmoji('✏️').setStyle(ButtonStyle.Primary),
-    new ButtonBuilder().setCustomId('custom-theme:random').setLabel('Surprise me').setEmoji('🎲').setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId('custom-theme:edit').setLabel('Edit colors').setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId('custom-theme:random').setLabel('Surprise me').setStyle(ButtonStyle.Secondary),
   ];
-  if (has && !customActive) buttons.push(new ButtonBuilder().setCustomId('custom-theme:apply').setLabel('Apply').setEmoji('✅').setStyle(ButtonStyle.Success));
-  if (has) buttons.push(new ButtonBuilder().setCustomId('custom-theme:delete').setLabel('Delete').setEmoji('🗑️').setStyle(ButtonStyle.Danger));
+  if (has && !customActive) buttons.push(new ButtonBuilder().setCustomId('custom-theme:apply').setLabel('Apply').setStyle(ButtonStyle.Success));
+  if (has) buttons.push(new ButtonBuilder().setCustomId('custom-theme:delete').setLabel('Delete').setStyle(ButtonStyle.Danger));
 
   return {
     content: notice || null,

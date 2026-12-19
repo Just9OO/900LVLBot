@@ -7,7 +7,7 @@ module.exports = {
     .setName('leaderboard')
     .setDescription('See who is on top: all time, this week or this month')
     .addStringOption(o => o.setName('type').setDescription('Text or Voice (default: Text)')
-      .addChoices({ name: '💬 Text', value: 'text' }, { name: '🎙️ Voice', value: 'voice' }))
+      .addChoices({ name: 'Text', value: 'text' }, { name: 'Voice', value: 'voice' }))
     .addStringOption(o => o.setName('period').setDescription('Time range (default: all time)')
       .addChoices({ name: 'All time', value: 'all' }, { name: 'This week', value: 'week' }, { name: 'This month', value: 'month' })),
 

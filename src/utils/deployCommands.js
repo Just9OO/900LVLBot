@@ -14,19 +14,19 @@ async function deployCommands(clientId, token, guildId) {
   const rest = new REST({ version: '10' }).setToken(token);
 
   try {
-    console.log(`🔄 Deploying ${commands.length} slash command(s)…`);
+    console.log(`Deploying ${commands.length} slash command(s)…`);
 
     if (guildId) {
       // Guild-scoped deploy (instant, good for dev)
       await rest.put(Routes.applicationGuildCommands(clientId, guildId), { body: commands });
-      console.log(`✅ Deployed to guild ${guildId}`);
+      console.log(`Deployed to guild ${guildId}`);
     } else {
       // Global deploy (up to 1 hour to propagate)
       await rest.put(Routes.applicationCommands(clientId), { body: commands });
-      console.log('✅ Deployed globally (may take up to 1 hour to propagate)');
+      console.log('Deployed globally (may take up to 1 hour to propagate)');
     }
   } catch (err) {
-    console.error('❌ Failed to deploy commands:', err);
+    console.error('Failed to deploy commands:', err);
     throw err;
   }
 }

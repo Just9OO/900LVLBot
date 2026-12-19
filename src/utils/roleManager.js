@@ -2,21 +2,21 @@ const { getRolesForLevel, getAllLevelRoles, setLevelRole, db } = require('../dat
 
 // Default level role thresholds and names the bot creates automatically
 const DEFAULT_TEXT_ROLES = [
-  { level: 5,  name: '📝 Newcomer'   },
-  { level: 10, name: '💬 Chatter'    },
-  { level: 20, name: '🗣️ Regular'   },
-  { level: 35, name: '⭐ Veteran'    },
-  { level: 50, name: '🔥 Elite'      },
-  { level: 75, name: '💎 Legend'     },
+  { level: 5,  name: 'Newcomer'   },
+  { level: 10, name: 'Chatter'    },
+  { level: 20, name: 'Regular'   },
+  { level: 35, name: 'Veteran'    },
+  { level: 50, name: 'Elite'      },
+  { level: 75, name: 'Legend'     },
 ];
 
 const DEFAULT_VOICE_ROLES = [
-  { level: 5,  name: '🎧 Listener'   },
-  { level: 10, name: '🎙️ Talker'    },
-  { level: 20, name: '📻 Regular'    },
-  { level: 35, name: '🔊 Veteran'    },
-  { level: 50, name: '🎵 Elite'      },
-  { level: 75, name: '👑 Voice King' },
+  { level: 5,  name: 'Listener'   },
+  { level: 10, name: 'Talker'    },
+  { level: 20, name: 'Regular'    },
+  { level: 35, name: 'Veteran'    },
+  { level: 50, name: 'Elite'      },
+  { level: 75, name: 'Voice King' },
 ];
 
 const roleExists = (guild, id) => Boolean(id && guild.roles.cache.has(id));

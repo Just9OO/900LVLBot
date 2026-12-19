@@ -40,7 +40,7 @@ module.exports = {
       const name = interaction.commandName || interaction.customId || 'interaction';
       console.error(`[Interactions] Error in ${name}:`, err);
       if (interaction.isAutocomplete?.()) return;
-      const msg = { content: '❌ Something went wrong. Please try again.', flags: EPHEMERAL };
+      const msg = { content: 'Something went wrong. Please try again.', flags: EPHEMERAL };
       if (interaction.replied || interaction.deferred) await interaction.followUp(msg).catch(() => {});
       else await interaction.reply(msg).catch(() => {});
     }

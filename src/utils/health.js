@@ -16,7 +16,7 @@
  */
 function checkHealth({ levelRoles, roleInfo, bot, settings, channel }) {
   const out = [];
-  const label = r => `${r.type === 'voice' ? '🎙️' : '💬'} L${r.level} ${r.role_name}`;
+  const label = r => `${r.type === 'voice' ? '' : ''} L${r.level} ${r.role_name}`;
 
   if (!levelRoles.length) {
     out.push({ severity: 'tip', text: 'No reward roles yet. Open **/config → Rewards & Roles** and press **Create default roles**.' });
@@ -48,10 +48,10 @@ function checkHealth({ levelRoles, roleInfo, bot, settings, channel }) {
 }
 
 function summarize(items, max = 900) {
-  if (!items.length) return '✅ Everything looks good.';
+  if (!items.length) return 'Everything looks good.';
   let text = '';
   for (const i of items) {
-    const line = `${i.severity === 'problem' ? '⚠️' : '💡'} ${i.text}\n`;
+    const line = `${i.severity === 'problem' ? 'Problem:' : 'Tip:'} ${i.text}\n`;
     if (text.length + line.length > max) { text += '…'; break; }
     text += line;
   }

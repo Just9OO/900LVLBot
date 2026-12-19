@@ -42,8 +42,8 @@ module.exports = {
 
     const attachment = new AttachmentBuilder(buffer, { name: 'level-card.png' });
     const buttons = new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId('level:lb').setLabel('Leaderboard').setEmoji('🏆').setStyle(ButtonStyle.Secondary),
-      new ButtonBuilder().setCustomId(`level:rewards:${target.id}`).setLabel('Rewards').setEmoji('🎁').setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId('level:lb').setLabel('Leaderboard').setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId(`level:rewards:${target.id}`).setLabel('Rewards').setStyle(ButtonStyle.Secondary),
     );
     await interaction.editReply({ files: [attachment], components: [buttons] });
   },

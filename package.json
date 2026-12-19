@@ -5,9 +5,7 @@
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
-    "dev": "nodemon src/index.js",
-    "test": "node --test",
-    "previews": "node scripts/render-previews.js"
+    "dev": "nodemon src/index.js"
   },
   "dependencies": {
     "discord.js": "^14.16.3",

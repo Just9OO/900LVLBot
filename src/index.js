@@ -8,7 +8,7 @@ const { DISCORD_TOKEN, CLIENT_ID, GUILD_ID } = process.env;
 if (!DISCORD_TOKEN) throw new Error('Missing DISCORD_TOKEN in .env');
 if (!CLIENT_ID)     throw new Error('Missing CLIENT_ID in .env');
 
-// ─── Client — minimal intents ─────────────────────────────────────────────────
+// Client — minimal intents
 // Only request what the bot actually needs. Every extra intent increases
 // event volume and memory usage.
 const client = new Client({
@@ -34,7 +34,7 @@ const client = new Client({
   },
 });
 
-// ─── Load commands ────────────────────────────────────────────────────────────
+// Load commands
 client.commands = new Collection();
 const commandsDir = path.join(__dirname, 'commands');
 
@@ -46,9 +46,9 @@ for (const file of fs.readdirSync(commandsDir).filter(f => f.endsWith('.js'))) {
   }
   client.commands.set(command.data.name, command);
 }
-console.log(`✅ Loaded ${client.commands.size} commands`);
+console.log(`Loaded ${client.commands.size} commands`);
 
-// ─── Load events ──────────────────────────────────────────────────────────────
+// Load events
 const eventsDir = path.join(__dirname, 'events');
 for (const file of fs.readdirSync(eventsDir).filter(f => f.endsWith('.js'))) {
   const event = require(path.join(eventsDir, file));
@@ -59,7 +59,7 @@ for (const file of fs.readdirSync(eventsDir).filter(f => f.endsWith('.js'))) {
   }
 }
 
-// ─── Memory leak prevention ───────────────────────────────────────────────────
+// Memory leak prevention
 // Clear the cooldown map of entries older than 11 minutes every 10 minutes.
 // Without this it grows unbounded on busy servers.
 const { cooldownMap, purgeOldDaily, db } = require('./database/db');
@@ -75,7 +75,7 @@ const purge = () => { try { purgeOldDaily(); } catch (err) { console.error('[Pur
 purge();
 setInterval(purge, 6 * 60 * 60 * 1000).unref();
 
-// ─── Graceful shutdown ────────────────────────────────────────────────────────
+// Graceful shutdown
 process.on('SIGINT',  () => shutdown('SIGINT'));
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 
@@ -90,7 +90,7 @@ process.on('unhandledRejection', err => {
   console.error('[UnhandledRejection]', err);
 });
 
-// ─── Deploy then login ────────────────────────────────────────────────────────
+// Deploy then login
 (async () => {
   try {
     await deployCommands(CLIENT_ID, DISCORD_TOKEN, GUILD_ID || null);

@@ -3,7 +3,7 @@ const { SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder } = require('disc
 const { db, getGuild, resetDailyXp, getUser } = require('../database/db');
 const { syncMemberRoles } = require('../utils/roleManager');
 
-// BUG FIX: was preparing these statements inside execute() on every command invocation.
+// was preparing these statements inside execute() on every command invocation.
 // Prepared once at module load instead.
 const stmtResetText  = db.prepare(`UPDATE users SET text_xp  = 0, text_level  = 0 WHERE guild_id = ? AND user_id = ?`);
 const stmtResetVoice = db.prepare(`UPDATE users SET voice_xp = 0, voice_level = 0 WHERE guild_id = ? AND user_id = ?`);
@@ -22,9 +22,9 @@ module.exports = {
         .setDescription('What to reset')
         .setRequired(true)
         .addChoices(
-          { name: '💬 Text XP only',  value: 'text'  },
-          { name: '🎙️ Voice XP only', value: 'voice' },
-          { name: '💥 Everything',    value: 'all'   },
+          { name: 'Text XP only',  value: 'text'  },
+          { name: 'Voice XP only', value: 'voice' },
+          { name: 'Everything',    value: 'all'   },
         )
     ),
 
@@ -45,14 +45,14 @@ module.exports = {
     const member = await interaction.guild.members.fetch(target.id).catch(() => null);
     if (member) {
       const u = getUser(guildId, target.id);
-      await syncMemberRoles(interaction.guild, member, u.text_level, u.voice_level, !!settings.stack_roles).catch(() => { rolesNote = '\n⚠️ Could not update roles; check the bot\'s role position.'; });
+      await syncMemberRoles(interaction.guild, member, u.text_level, u.voice_level, !!settings.stack_roles).catch(() => { rolesNote = '\nCould not update roles; check the bot\'s role position.'; });
     }
 
     await interaction.reply({
       embeds: [
         new EmbedBuilder()
           .setColor('#ED4245')
-          .setTitle('🔄 User Reset')
+          .setTitle('User Reset')
           .setDescription(`**${target.username}**'s ${type === 'all' ? 'all XP' : type + ' XP'} has been reset to 0. Roles updated.${rolesNote}`)
           .setTimestamp(),
       ],

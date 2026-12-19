@@ -14,7 +14,7 @@ module.exports = {
       c && c.isTextBased?.() && !c.isThread?.() && c.permissionsFor?.(me)?.has([P.ViewChannel, P.SendMessages, P.EmbedLinks]));
     if (!channel) return;
 
-    const embed = new EmbedBuilder().setColor('#5865F2').setTitle('👋 Thanks for adding me!')
+    const embed = new EmbedBuilder().setColor('#5865F2').setTitle('Thanks for adding me!')
       .setDescription('I give your members **levels, rank cards and reward roles** for chatting and spending time in voice.\n\n' +
         '**Admins: run `/setup`** — it takes about 30 seconds.\nEveryone else: try `/level`, `/leaderboard` and `/rewards`.');
     await channel.send({ embeds: [embed] }).catch(() => {});

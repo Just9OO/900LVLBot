@@ -15,7 +15,7 @@
  * themes safe: no matter which three colours they pick, the card stays legible.
  */
 
-// ─── Colour maths ────────────────────────────────────────────────────────────
+// Colour maths
 
 /** Accepts "#abc", "abc", "#aabbcc", "aabbcc". Returns "#RRGGBB" or null. */
 function parseColor(input) {
@@ -71,45 +71,45 @@ function hslToHex(h, s, l) {
   return toHex({ r: f(0) * 255, g: f(8) * 255, b: f(4) * 255 });
 }
 
-// ─── Background styles ───────────────────────────────────────────────────────
+// Background styles
 // The artwork itself lives in cardRenderer.js; this is the catalogue.
 
 const STYLES = [
-  { id: 'sun',      emoji: '🌅', label: 'Sun',       description: 'Rings, slashes and embers' },
-  { id: 'grid',     emoji: '🌆', label: 'Grid',      description: 'Retro perspective horizon' },
-  { id: 'waves',    emoji: '🌊', label: 'Waves',     description: 'Layered flowing waves' },
-  { id: 'stars',    emoji: '🌌', label: 'Stars',     description: 'Starfield with a planet' },
-  { id: 'hex',      emoji: '🐝',  label: 'Hex',       description: 'Honeycomb mesh' },
-  { id: 'aurora',   emoji: '🌠', label: 'Aurora',    description: 'Soft glowing light blobs' },
-  { id: 'diagonal', emoji: '🏁', label: 'Stripes',   description: 'Bold diagonal stripes' },
-  { id: 'dots',     emoji: '🔴', label: 'Halftone',  description: 'Retro halftone dots' },
-  { id: 'rain',     emoji: '🟩', label: 'Code rain', description: 'Falling code streaks' },
-  { id: 'petals',   emoji: '🌸', label: 'Petals',    description: 'Drifting petals' },
-  { id: 'rings',    emoji: '🎯', label: 'Rings',     description: 'Concentric radar rings' },
-  { id: 'minimal',  emoji: '▫️', label: 'Minimal',   description: 'Clean and flat' },
+  { id: 'sun',label: 'Sun',       description: 'Rings, slashes and embers' },
+  { id: 'grid',label: 'Grid',      description: 'Retro perspective horizon' },
+  { id: 'waves',label: 'Waves',     description: 'Layered flowing waves' },
+  { id: 'stars',label: 'Stars',     description: 'Starfield with a planet' },
+  { id: 'hex', label: 'Hex',       description: 'Honeycomb mesh' },
+  { id: 'aurora',label: 'Aurora',    description: 'Soft glowing light blobs' },
+  { id: 'diagonal',label: 'Stripes',   description: 'Bold diagonal stripes' },
+  { id: 'dots',label: 'Halftone',  description: 'Retro halftone dots' },
+  { id: 'rain',label: 'Code rain', description: 'Falling code streaks' },
+  { id: 'petals',label: 'Petals',    description: 'Drifting petals' },
+  { id: 'rings',label: 'Rings',     description: 'Concentric radar rings' },
+  { id: 'minimal',label: 'Minimal',   description: 'Clean and flat' },
 ];
 const STYLE_IDS = new Set(STYLES.map(s => s.id));
 
-// ─── Presets ─────────────────────────────────────────────────────────────────
+// Presets
 
 const PRESET_DEFS = [
-  { id: 'inferno',   name: 'Inferno',   emoji: '🔥', description: 'Black and blazing red. The classic.',   bg: '#0A0A0D', primary: '#E8381F', secondary: '#FF8A3D', style: 'sun' },
-  { id: 'sunset',    name: 'Sunset',    emoji: '🌇', description: 'Hot orange melting into magenta.',      bg: '#1A0B14', primary: '#FF6B3D', secondary: '#FF2E7E', style: 'dots' },
-  { id: 'midnight',  name: 'Midnight',  emoji: '🌌', description: 'Deep navy sky, electric blue stars.',   bg: '#0B1020', primary: '#5B8CFF', secondary: '#9B7BFF', style: 'stars' },
-  { id: 'ocean',     name: 'Ocean',     emoji: '🌊', description: 'Cool teal tides.',                      bg: '#041B2D', primary: '#19C3D6', secondary: '#3A86FF', style: 'waves' },
-  { id: 'synthwave', name: 'Synthwave', emoji: '🌆', description: '80s neon grid and a cyan glow.',        bg: '#12062B', primary: '#FF2E97', secondary: '#22D3EE', style: 'grid' },
-  { id: 'toxic',     name: 'Toxic',     emoji: '☢️', description: 'Radioactive green honeycomb.',          bg: '#060D08', primary: '#39FF6A', secondary: '#B6FF3B', style: 'hex' },
-  { id: 'cyberpunk', name: 'Cyberpunk', emoji: '🤖', description: 'Hazard yellow with cyan accents.',      bg: '#0D0D14', primary: '#FCEE09', secondary: '#00F0FF', style: 'diagonal' },
-  { id: 'sakura',    name: 'Sakura',    emoji: '🌸', description: 'Soft pink petals on dark plum.',        bg: '#1B0F1A', primary: '#FF7EB6', secondary: '#FFC4DD', style: 'petals' },
-  { id: 'royal',     name: 'Royal',     emoji: '👑', description: 'Black and gold, for the elite.',        bg: '#0C0A06', primary: '#F5C542', secondary: '#FF9F1C', style: 'sun' },
-  { id: 'aurora',    name: 'Aurora',    emoji: '🌠', description: 'Northern lights in mint and violet.',   bg: '#07121A', primary: '#3DF5A5', secondary: '#8B5CF6', style: 'aurora' },
-  { id: 'frost',     name: 'Frost',     emoji: '❄️', description: 'Icy blue radar rings.',                 bg: '#0A1822', primary: '#8FD3FF', secondary: '#D6F1FF', style: 'rings' },
-  { id: 'amethyst',  name: 'Amethyst',  emoji: '🔮', description: 'Rich purple with a pink flare.',        bg: '#12071F', primary: '#B26BFF', secondary: '#FF6BD6', style: 'rings' },
-  { id: 'matrix',    name: 'Matrix',    emoji: '🟩', description: 'Falling green code.',                   bg: '#000A03', primary: '#00FF41', secondary: '#12B34A', style: 'rain' },
-  { id: 'mocha',     name: 'Mocha',     emoji: '☕', description: 'Warm coffee and cream.',                bg: '#1A120D', primary: '#E0A96D', secondary: '#C48A55', style: 'waves' },
-  { id: 'carbon',    name: 'Carbon',    emoji: '⚫', description: 'Understated monochrome.',               bg: '#0F0F11', primary: '#E4E4E7', secondary: '#8A8A93', style: 'minimal' },
-  { id: 'classic',   name: 'Classic',   emoji: '💙', description: 'Familiar blurple on charcoal.',         bg: '#23272A', primary: '#5865F2', secondary: '#57F287', style: 'minimal' },
-  { id: 'daylight',  name: 'Daylight',  emoji: '☀️', description: 'A light theme for the bright side.',    bg: '#F6F4EF', primary: '#3B5BDB', secondary: '#F08C00', style: 'aurora' },
+  { id: 'inferno',   name: 'Inferno',description: 'Black and blazing red. The classic.',   bg: '#0A0A0D', primary: '#E8381F', secondary: '#FF8A3D', style: 'sun' },
+  { id: 'sunset',    name: 'Sunset',description: 'Hot orange melting into magenta.',      bg: '#1A0B14', primary: '#FF6B3D', secondary: '#FF2E7E', style: 'dots' },
+  { id: 'midnight',  name: 'Midnight',description: 'Deep navy sky, electric blue stars.',   bg: '#0B1020', primary: '#5B8CFF', secondary: '#9B7BFF', style: 'stars' },
+  { id: 'ocean',     name: 'Ocean',description: 'Cool teal tides.',                      bg: '#041B2D', primary: '#19C3D6', secondary: '#3A86FF', style: 'waves' },
+  { id: 'synthwave', name: 'Synthwave',description: '80s neon grid and a cyan glow.',        bg: '#12062B', primary: '#FF2E97', secondary: '#22D3EE', style: 'grid' },
+  { id: 'toxic',     name: 'Toxic',description: 'Radioactive green honeycomb.',          bg: '#060D08', primary: '#39FF6A', secondary: '#B6FF3B', style: 'hex' },
+  { id: 'cyberpunk', name: 'Cyberpunk',description: 'Hazard yellow with cyan accents.',      bg: '#0D0D14', primary: '#FCEE09', secondary: '#00F0FF', style: 'diagonal' },
+  { id: 'sakura',    name: 'Sakura',description: 'Soft pink petals on dark plum.',        bg: '#1B0F1A', primary: '#FF7EB6', secondary: '#FFC4DD', style: 'petals' },
+  { id: 'royal',     name: 'Royal',description: 'Black and gold, for the elite.',        bg: '#0C0A06', primary: '#F5C542', secondary: '#FF9F1C', style: 'sun' },
+  { id: 'aurora',    name: 'Aurora',description: 'Northern lights in mint and violet.',   bg: '#07121A', primary: '#3DF5A5', secondary: '#8B5CF6', style: 'aurora' },
+  { id: 'frost',     name: 'Frost',description: 'Icy blue radar rings.',                 bg: '#0A1822', primary: '#8FD3FF', secondary: '#D6F1FF', style: 'rings' },
+  { id: 'amethyst',  name: 'Amethyst',description: 'Rich purple with a pink flare.',        bg: '#12071F', primary: '#B26BFF', secondary: '#FF6BD6', style: 'rings' },
+  { id: 'matrix',    name: 'Matrix',description: 'Falling green code.',                   bg: '#000A03', primary: '#00FF41', secondary: '#12B34A', style: 'rain' },
+  { id: 'mocha',     name: 'Mocha',description: 'Warm coffee and cream.',                bg: '#1A120D', primary: '#E0A96D', secondary: '#C48A55', style: 'waves' },
+  { id: 'carbon',    name: 'Carbon',description: 'Understated monochrome.',               bg: '#0F0F11', primary: '#E4E4E7', secondary: '#8A8A93', style: 'minimal' },
+  { id: 'classic',   name: 'Classic',description: 'Familiar blurple on charcoal.',         bg: '#23272A', primary: '#5865F2', secondary: '#57F287', style: 'minimal' },
+  { id: 'daylight',  name: 'Daylight',description: 'A light theme for the bright side.',    bg: '#F6F4EF', primary: '#3B5BDB', secondary: '#F08C00', style: 'aurora' },
 ];
 
 const DEFAULT_THEME_ID = 'inferno';
@@ -130,7 +130,6 @@ function buildTheme(def) {
   return {
     id: def.id,
     name: def.name,
-    emoji: def.emoji || '🎨',
     description: def.description || '',
     style: STYLE_IDS.has(def.style) ? def.style : 'aurora',
     isLight,
@@ -158,7 +157,6 @@ function customFromSettings(settings) {
   return buildTheme({
     id: CUSTOM_ID,
     name: settings.custom_name || 'Custom',
-    emoji: '🎨',
     description: 'Your server\'s own palette.',
     bg: settings.custom_bg,
     primary: settings.custom_primary,

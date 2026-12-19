@@ -25,7 +25,7 @@ module.exports = {
     .addStringOption(o => o.setName('secondary').setDescription('Second accent: voice bar and highlights, e.g. #FF8A3D'))
     .addStringOption(o =>
       o.setName('style').setDescription('Background artwork')
-        .addChoices(...T.STYLES.map(s => ({ name: `${s.emoji} ${s.label} — ${s.description}`, value: s.id })))
+        .addChoices(...T.STYLES.map(s => ({ name: `${s.label} — ${s.description}`, value: s.id })))
     )
     .addStringOption(o => o.setName('name').setDescription('A name for your theme (max 24 characters)').setMaxLength(24)),
 
@@ -42,7 +42,7 @@ module.exports = {
 
     const { values, errors } = parseColors(raw);
     if (errors.length) {
-      return interaction.editReply({ content: `❌ ${errors.join('\n')}` });
+      return interaction.editReply({ content: `${errors.join('\n')}` });
     }
 
     const patch = { ...values };
@@ -54,13 +54,13 @@ module.exports = {
     }
 
     saveCustom(interaction.guildId, patch, true);
-    await interaction.editReply(await editorPayload(interaction, '✅ Custom theme saved and applied.'));
+    await interaction.editReply(await editorPayload(interaction, 'Custom theme saved and applied.'));
   },
 
   // custom-theme:base · :style · :random · :apply · :delete · :edit
   async component(interaction) {
     if (!canManage(interaction)) {
-      return interaction.reply({ content: '🔒 Only admins can edit the server theme.', flags: EPHEMERAL });
+      return interaction.reply({ content: 'Only admins can edit the server theme.', flags: EPHEMERAL });
     }
     const action  = interaction.customId.split(':')[1];
     const guildId = interaction.guildId;
@@ -85,20 +85,20 @@ module.exports = {
       const p = T.getPreset(interaction.values[0]);
       if (p) {
         saveCustom(guildId, { bg: p.bg, primary: p.primary, secondary: p.secondary, style: p.style });
-        notice = `✅ Started from **${p.name}** — now tweak it.`;
+        notice = `Started from **${p.name}** — now tweak it.`;
       }
     } else if (action === 'style') {
       saveCustom(guildId, { style: interaction.values[0] });
-      notice = '✅ Style updated.';
+      notice = 'Style updated.';
     } else if (action === 'random') {
       saveCustom(guildId, T.randomPalette());
-      notice = '🎲 Fresh palette! Not feeling it? Roll again.';
+      notice = 'Fresh palette! Not feeling it? Roll again.';
     } else if (action === 'apply') {
       updateGuild(guildId, { theme_id: T.CUSTOM_ID });
-      notice = '✅ Custom theme applied.';
+      notice = 'Custom theme applied.';
     } else if (action === 'delete') {
       deleteCustom(guildId);
-      notice = '🗑️ Custom theme deleted.';
+      notice = 'Custom theme deleted.';
     }
 
     return interaction.editReply(await editorPayload(interaction, notice));
@@ -106,12 +106,12 @@ module.exports = {
 
   async modal(interaction) {
     if (!canManage(interaction)) {
-      return interaction.reply({ content: '🔒 Only admins can edit the server theme.', flags: EPHEMERAL });
+      return interaction.reply({ content: 'Only admins can edit the server theme.', flags: EPHEMERAL });
     }
     const f = id => interaction.fields.getTextInputValue(id);
     const { values, errors } = parseColors({ bg: f('bg'), primary: f('primary'), secondary: f('secondary') });
     if (errors.length) {
-      return interaction.reply({ content: `❌ ${errors.join('\n')}`, flags: EPHEMERAL });
+      return interaction.reply({ content: `${errors.join('\n')}`, flags: EPHEMERAL });
     }
 
     const patch = { ...values };
@@ -121,6 +121,6 @@ module.exports = {
 
     if (interaction.isFromMessage()) await interaction.deferUpdate();
     else await interaction.deferReply({ flags: EPHEMERAL });
-    await interaction.editReply(await editorPayload(interaction, '✅ Colors saved and applied.'));
+    await interaction.editReply(await editorPayload(interaction, 'Colors saved and applied.'));
   },
 };

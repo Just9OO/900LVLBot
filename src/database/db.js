@@ -76,7 +76,7 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_boosts      ON xp_boosts (guild_id, expires_at DESC);
 `);
 
-// ─── Migrations ───────────────────────────────────────────────────────────────
+// Migrations
 // Additive only: new columns are added when missing, existing data is kept.
 
 function ensureColumn(table, column, ddl) {
@@ -129,7 +129,7 @@ if (db.pragma('user_version', { simple: true }) < 2) {
   }
 }
 
-// ─── Guild settings cache ─────────────────────────────────────────────────────
+// Guild settings cache
 // Guild settings almost never change. Cache them in memory so every message
 // doesn't hit SQLite. TTL = 5 minutes. Invalidated on any write.
 
@@ -140,7 +140,7 @@ function invalidateGuildCache(guildId) {
   guildCache.delete(guildId);
 }
 
-// ─── Boost cache ──────────────────────────────────────────────────────────────
+// Boost cache
 // Active boosts change rarely. Cache per guild, expire when the boost expires.
 
 const boostCache = new Map(); // guildId → { boost | null, expiresAt }
@@ -149,16 +149,16 @@ function invalidateBoostCache(guildId) {
   boostCache.delete(guildId);
 }
 
-// ─── Cooldown map (pure memory — no DB read needed) ──────────────────────────
+// Cooldown map (pure memory — no DB read needed)
 // Stores last_message timestamps in memory so we can reject cooldown hits
 // without ever touching SQLite.
 
 const cooldownMap = new Map(); // `${guildId}:${userId}` → timestamp
 
-// ─── XP formula ───────────────────────────────────────────────────────────────
+// XP formula
 // Lives in utils/xpMath.js (pure maths, no database) and is re-exported below.
 
-// ─── Prepared statements ──────────────────────────────────────────────────────
+// Prepared statements
 
 const stmts = {
   getUser:      db.prepare(`SELECT * FROM users WHERE guild_id = ? AND user_id = ?`),
@@ -208,7 +208,7 @@ const stmts = {
   },
 };
 
-// ─── Allowlist ────────────────────────────────────────────────────────────────
+// Allowlist
 
 const GUILD_UPDATABLE_FIELDS = new Set([
   'levelup_channel', 'card_color', 'card_bg_color', 'card_bar_color', 'card_text_color',
@@ -218,7 +218,7 @@ const GUILD_UPDATABLE_FIELDS = new Set([
   'text_cooldown', 'levelup_mode', 'levelup_message', 'voice_need_company', 'welcomed',
 ]);
 
-// ─── API ──────────────────────────────────────────────────────────────────────
+// API
 
 function getUser(guildId, userId) {
   return stmts.getUser.get(guildId, userId) || {
@@ -264,7 +264,7 @@ function updateGuild(guildId, fields) {
   invalidateGuildCache(guildId); // force fresh read next access
 }
 
-// ─── Leaderboards ─────────────────────────────────────────────────────────────
+// Leaderboards
 // Periods: 'all' (lifetime), 'week' (last 7 days) and 'month' (last 30 days, UTC).
 // Column names come from this fixed map, never from user input.
 
@@ -356,7 +356,7 @@ function purgeOldDaily() {
   return stmts.purgeDaily.run(dayNumber() - 45).changes;
 }
 
-// ─── Level roles ──────────────────────────────────────────────────────────────
+// Level roles
 
 function getLevelRoles(guildId, type) {
   return stmts.getLevelRoles.all(guildId, type);
@@ -390,7 +390,7 @@ function getRolesForLevel(guildId, level, type, stackRoles = true) {
   return stackRoles ? rows : [rows[0]];
 }
 
-// ─── XP Boost ────────────────────────────────────────────────────────────────
+// XP Boost
 
 function getActiveBoost(guildId) {
   const now = Date.now();
@@ -422,7 +422,7 @@ function clearBoosts(guildId) {
   invalidateBoostCache(guildId);
 }
 
-// ─── Cooldown helper (hot path — zero DB reads) ───────────────────────────────
+// Cooldown helper (hot path — zero DB reads)
 
 function isOnCooldown(guildId, userId, cooldownMs) {
   const key = `${guildId}:${userId}`;

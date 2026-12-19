@@ -21,7 +21,7 @@ const BODY    = 'Montserrat, "Segoe UI", Arial, sans-serif';
 
 const W = 900;
 
-// ─── Small helpers ───────────────────────────────────────────────────────────
+// Small helpers
 
 function roundRect(ctx, x, y, w, h, r) {
   r = Math.max(0, Math.min(r, w / 2, h / 2));
@@ -98,11 +98,11 @@ function truncateSpaced(ctx, text, maxW, spacing) {
 
 /** Role names often start with an emoji, which many servers can't render on a canvas. */
 function cleanBadge(text) {
-  const s = String(text).replace(/[\p{Extended_Pictographic}‍️]/gu, '').replace(/\s+/g, ' ').trim();
+  const s = String(text).replace(/[\p{Extended_Pictographic}]/gu, '').replace(/\s+/g, ' ').trim();
   return s || String(text);
 }
 
-// ─── Background artwork ──────────────────────────────────────────────────────
+// Background artwork
 // Every painter receives (ctx, w, h, theme) and draws inside the clipped card.
 // Artwork stays mostly on the right so the left (avatar + text) stays clean.
 
@@ -412,7 +412,7 @@ function drawBackground(ctx, w, h, t, radius = 22) {
   ctx.strokeStyle = t.primary; ctx.lineWidth = 2; ctx.stroke();
 }
 
-// ─── Components ──────────────────────────────────────────────────────────────
+// Components
 
 async function drawAvatar(ctx, avatarUrl, x, y, size, t, initial = '?', preloaded) {
   const cx = x + size / 2, cy = y + size / 2;
@@ -477,7 +477,7 @@ function drawBar(ctx, x, y, w, h, progress, color, partner, t) {
   }
 }
 
-// ─── Level card (/level) ─────────────────────────────────────────────────────
+// Level card (/level)
 
 const themeOf = o => o.theme || resolveTheme(o.guildSettings);
 
@@ -549,7 +549,7 @@ async function generateLevelCard(options) {
   return canvas.encode('png');
 }
 
-// ─── Level-up card ───────────────────────────────────────────────────────────
+// Level-up card
 
 async function generateLevelUpCard(options) {
   const { username, avatarUrl, type = 'text', textXp, voiceXp, textLevel, voiceLevel } = options;
@@ -606,7 +606,7 @@ async function generateLevelUpCard(options) {
   return canvas.encode('png');
 }
 
-// ─── Leaderboard ─────────────────────────────────────────────────────────────
+// Leaderboard
 
 const MEDALS = ['#FFC83D', '#C9D1D9', '#E0955A'];
 
@@ -668,7 +668,7 @@ async function generateLeaderboardCard(entries, type, themeOrSettings, { offset 
   return canvas.encode('png');
 }
 
-// ─── Theme previews & gallery sheet ──────────────────────────────────────────
+// Theme previews & gallery sheet
 
 const SAMPLE = {
   username: 'Nyx', discriminator: '0',

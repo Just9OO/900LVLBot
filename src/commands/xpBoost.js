@@ -55,7 +55,7 @@ module.exports = {
     if (sub === 'start') {
       const durationKey  = interaction.options.getString('duration');
       const multiplier   = interaction.options.getNumber('multiplier') || 2.0;
-      const label        = interaction.options.getString('label') || '🚀 XP Boost Event';
+      const label        = interaction.options.getString('label') || 'XP Boost Event';
       const durationMs   = DURATION_MAP[durationKey];
       const expiresAt    = Date.now() + durationMs;
 
@@ -70,7 +70,7 @@ module.exports = {
 
       const announceEmbed = new EmbedBuilder()
         .setColor('#FFD700')
-        .setTitle(`⚡ ${label} Started!`)
+        .setTitle(`${label} Started!`)
         .setDescription(`XP gains are now **${multiplier}×** for everyone!\nEnds ${expiresStr}`)
         .setTimestamp();
 
@@ -80,7 +80,7 @@ module.exports = {
         embeds: [
           new EmbedBuilder()
             .setColor(color)
-            .setTitle(`✅ Boost Started: ${label}`)
+            .setTitle(`Boost Started: ${label}`)
             .addFields(
               { name: 'Multiplier', value: `${multiplier}×`,    inline: true },
               { name: 'Duration',   value: durationKey,          inline: true },
@@ -95,7 +95,7 @@ module.exports = {
     if (sub === 'stop') {
       clearBoosts(guildId);
       return interaction.reply({
-        embeds: [new EmbedBuilder().setColor(color).setTitle('✅ XP Boost Cancelled').setDescription('The active boost has been removed.')],
+        embeds: [new EmbedBuilder().setColor(color).setTitle('XP Boost Cancelled').setDescription('The active boost has been removed.')],
         flags: EPHEMERAL,
       });
     }
@@ -104,7 +104,7 @@ module.exports = {
       const boost = getActiveBoost(guildId);
       if (!boost) {
         return interaction.reply({
-          embeds: [new EmbedBuilder().setColor(color).setTitle('ℹ️ No Active Boost').setDescription('There is no XP boost running right now.')],
+          embeds: [new EmbedBuilder().setColor(color).setTitle('ℹNo Active Boost').setDescription('There is no XP boost running right now.')],
           flags: EPHEMERAL,
         });
       }
@@ -112,7 +112,7 @@ module.exports = {
         embeds: [
           new EmbedBuilder()
             .setColor('#FFD700')
-            .setTitle(`⚡ Active: ${boost.label}`)
+            .setTitle(`Active: ${boost.label}`)
             .addFields(
               { name: 'Multiplier', value: `${boost.multiplier}×`, inline: true },
               { name: 'Expires',    value: `<t:${Math.floor(boost.expires_at / 1000)}:R>`, inline: true },

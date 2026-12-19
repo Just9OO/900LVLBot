@@ -32,16 +32,16 @@ module.exports = {
     }
 
     if (!canManage(interaction)) {
-      return interaction.reply({ content: '🔒 Only admins can change the server theme.', flags: EPHEMERAL });
+      return interaction.reply({ content: 'Only admins can change the server theme.', flags: EPHEMERAL });
     }
 
     if (action === 'apply') {
       const list = themes();
       const idx = list.findIndex(t => t.id === arg);
-      if (idx === -1) return interaction.reply({ content: '❌ That theme no longer exists.', flags: EPHEMERAL });
+      if (idx === -1) return interaction.reply({ content: 'That theme no longer exists.', flags: EPHEMERAL });
       updateGuild(guildId, { theme_id: arg });
       await interaction.deferUpdate();
-      return interaction.editReply(await galleryPayload(interaction, idx, `✅ **${list[idx].name}** is now the server theme. Try \`/level\`!`));
+      return interaction.editReply(await galleryPayload(interaction, idx, `**${list[idx].name}** is now the server theme. Try \`/level\`!`));
     }
 
     if (action === 'custom') {

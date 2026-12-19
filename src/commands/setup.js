@@ -10,7 +10,7 @@ const { createDefaultRoles } = require('../utils/roleManager');
 const { checkHealth, summarize, inspectGuild } = require('../utils/health');
 
 const row = (...c) => new ActionRowBuilder().addComponents(...c);
-const tick = ok => (ok ? '✅' : '⬜');
+const tick = ok => (ok ? '[x]' : '[ ]');
 
 /** The first-run wizard: three optional steps and a Finish button. Everything saves as you go. */
 async function wizard(interaction, notice = null) {
@@ -26,7 +26,7 @@ async function wizard(interaction, notice = null) {
     .setDescription(
       'The bot already works with sensible defaults: members earn XP right now. These steps are optional and take seconds.\n\n' +
       `${tick(hasChannel)} **1. Level-up channel** — ${hasChannel ? `<#${s.levelup_channel}>` : 'announcements appear where people chat'}\n` +
-      `${tick(true)} **2. Card theme** — ${t.emoji} ${t.name}\n` +
+      `${tick(true)} **2. Card theme** — ${t.name}\n` +
       `${tick(roles.length > 0)} **3. Reward roles** — ${roles.length ? `${roles.length} configured` : 'none yet'}`)
     .setImage('attachment://preview.png')
     .setFooter({ text: 'Changes save instantly · press Finish when you are done' });
@@ -37,13 +37,13 @@ async function wizard(interaction, notice = null) {
 
   const themes = T.listThemesFor(s).slice(0, 25);
   const theme = new StringSelectMenuBuilder().setCustomId('setup:theme').setPlaceholder('2 · Pick a card theme (preview updates)')
-    .addOptions(themes.map(th => new StringSelectMenuOptionBuilder().setLabel(th.name).setValue(th.id).setEmoji(th.emoji).setDefault(th.id === t.id)));
+    .addOptions(themes.map(th => new StringSelectMenuOptionBuilder().setLabel(th.name).setValue(th.id).setDefault(th.id === t.id)));
 
   const buttons = row(
-    new ButtonBuilder().setCustomId('setup:roles').setLabel(roles.length ? 'Add missing reward roles' : '3 · Create reward roles').setEmoji('🎭')
+    new ButtonBuilder().setCustomId('setup:roles').setLabel(roles.length ? 'Add missing reward roles' : '3 · Create reward roles')
       .setStyle(roles.length ? ButtonStyle.Secondary : ButtonStyle.Primary),
-    new ButtonBuilder().setCustomId('setup:here').setLabel('Post where it happens').setEmoji('📍').setStyle(ButtonStyle.Secondary).setDisabled(!s.levelup_channel),
-    new ButtonBuilder().setCustomId('setup:done').setLabel('Finish').setEmoji('🏁').setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId('setup:here').setLabel('Post where it happens').setStyle(ButtonStyle.Secondary).setDisabled(!s.levelup_channel),
+    new ButtonBuilder().setCustomId('setup:done').setLabel('Finish').setStyle(ButtonStyle.Success),
   );
 
   return {
@@ -57,7 +57,7 @@ async function finished(interaction) {
   const s = getGuild(guild.id);
   const t = T.resolveTheme(s);
   const health = summarize(checkHealth(inspectGuild(guild, s, getAllLevelRoles(guild.id))));
-  const embed = new EmbedBuilder().setColor(t.primary).setTitle('🏁 All set')
+  const embed = new EmbedBuilder().setColor(t.primary).setTitle('All set')
     .setDescription('Members are earning XP. Here is what they can do:')
     .addFields(
       { name: 'Members', value: '`/level` your card\n`/leaderboard` rankings\n`/rewards` roles to unlock\n`/theme` browse card styles' },
@@ -80,7 +80,7 @@ module.exports = {
 
   async component(interaction) {
     if (!canManage(interaction)) {
-      return interaction.reply({ content: '🔒 You need the **Manage Server** permission to use this.', flags: EPHEMERAL });
+      return interaction.reply({ content: 'You need the **Manage Server** permission to use this.', flags: EPHEMERAL });
     }
     const action = interaction.customId.split(':')[1];
     const guildId = interaction.guildId;
@@ -91,21 +91,21 @@ module.exports = {
 
     if (action === 'channel') {
       updateGuild(guildId, { levelup_channel: interaction.values[0] });
-      notice = `📣 Level-ups will be posted in <#${interaction.values[0]}>.`;
+      notice = `Level-ups will be posted in <#${interaction.values[0]}>.`;
     } else if (action === 'here') {
       updateGuild(guildId, { levelup_channel: null });
-      notice = '📍 Level-ups will be posted where they happen.';
+      notice = 'Level-ups will be posted where they happen.';
     } else if (action === 'theme') {
       const th = T.listThemesFor(getGuild(guildId)).find(x => x.id === interaction.values[0]);
-      if (th) { updateGuild(guildId, { theme_id: th.id }); notice = `🎨 Theme: **${th.name}**.`; }
+      if (th) { updateGuild(guildId, { theme_id: th.id }); notice = `Theme: **${th.name}**.`; }
     } else if (action === 'roles') {
       const out = [];
       for (const type of ['text', 'voice']) out.push(await createDefaultRoles(interaction.guild, type));
       const made = out.reduce((n, r) => n + r.created.length + r.reused.length, 0);
       const failed = out.flatMap(r => r.failed);
       notice = failed.length
-        ? `⚠️ Created ${made} role(s), but couldn't create: ${failed.join(', ')}. The bot needs **Manage Roles**.`
-        : made ? `🎭 ${made} reward role(s) ready. Drag the bot's role above them in Server Settings → Roles.` : '🎭 All reward roles already exist.';
+        ? `Created ${made} role(s), but couldn't create: ${failed.join(', ')}. The bot needs **Manage Roles**.`
+        : made ? `${made} reward role(s) ready. Drag the bot's role above them in Server Settings → Roles.` : 'All reward roles already exist.';
     }
     return interaction.editReply(await wizard(interaction, notice));
   },

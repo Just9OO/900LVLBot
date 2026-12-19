@@ -11,7 +11,7 @@ module.exports = {
     .addUserOption(opt => opt.setName('user').setDescription('Target user').setRequired(true))
     .addStringOption(opt =>
       opt.setName('type').setDescription('Text or Voice XP').setRequired(true)
-        .addChoices({ name: '💬 Text', value: 'text' }, { name: '🎙️ Voice', value: 'voice' })
+        .addChoices({ name: 'Text', value: 'text' }, { name: 'Voice', value: 'voice' })
     )
     .addIntegerOption(opt =>
       opt.setName('level').setDescription('Level to set (0–100)').setRequired(true).setMinValue(0).setMaxValue(100)
@@ -42,9 +42,9 @@ module.exports = {
       embeds: [
         new EmbedBuilder()
           .setColor(accent(settings))
-          .setTitle('✅ XP Updated')
+          .setTitle('XP Updated')
           .setDescription(
-            `Set **${target.username}**'s ${type === 'voice' ? '🎙️ Voice' : '💬 Text'} level to **${level}**\n` +
+            `Set **${target.username}**'s ${type === 'voice' ? 'Voice' : 'Text'} level to **${level}**\n` +
             `(${xp.toLocaleString()} total XP)` +
             (member ? '\nRoles synced.' : '')
           )

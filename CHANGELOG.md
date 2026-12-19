@@ -32,6 +32,7 @@
 - `/reset-user` left reward roles in place and the weekly totals untouched.
 
 ### Removed
+- The test suite, preview script, contributing guide and issue templates. CI now only checks that the source parses.
 - `/set-channel`, `/set-xp-rate`, `/ignore-channel`, `/no-xp-role`, `/setup-roles`, `/manage-roles`, `/sync-roles` and `/set-theme`. Everything they did is in `/setup` and `/config`, in menus instead of arguments. `/custom-theme` is now opened from `/config` → Appearance and `/theme`.
 
 ### Migration

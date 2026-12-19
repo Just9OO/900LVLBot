@@ -13,13 +13,13 @@ const { generateLevelUpCard } = require('./cardRenderer');
 const { resolveTheme } = require('./themes');
 const { getRank, getRolesForLevel } = require('../database/db');
 
-const DEFAULT_TEMPLATE = '🎉 {user} leveled up! **{type} Level {level}** reached!';
+const DEFAULT_TEMPLATE = '{user} reached **{type} level {level}**.';
 const MAX_TEMPLATE_LENGTH = 300;
 const PLACEHOLDERS = {
   '{user}':     'Mentions the member',
   '{username}': 'Their name, without a ping',
   '{level}':    'The level they reached',
-  '{type}':     '💬 Text or 🎙️ Voice',
+  '{type}':     'Text or Voice',
   '{role}':     'Role they earned (blank if none)',
   '{server}':   'Server name',
 };
@@ -56,12 +56,12 @@ async function announceLevelUp({ client, guild, user, type, userData, settings, 
     user: `<@${user.id}>`,
     username: user.username,
     level: String(level),
-    type: isVoice ? '🎙️ Voice' : '💬 Text',
+    type: isVoice ? 'Voice' : 'Text',
     role: roleAwarded?.roleName ?? '',
     server: guild.name,
   });
   if (roleAwarded && !template.includes('{role}')) {
-    content += `\nYou earned the **${roleAwarded.roleName}** role! 🎭`;
+    content += `\nYou earned the **${roleAwarded.roleName}** role!`;
   }
 
   const payload = {
