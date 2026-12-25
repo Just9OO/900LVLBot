@@ -671,7 +671,7 @@ async function generateLeaderboardCard(entries, type, themeOrSettings, { offset 
 // Theme previews & gallery sheet
 
 const SAMPLE = {
-  username: 'Nyx', discriminator: '0',
+  username: '900', discriminator: '0',
   textLevel: 24, voiceLevel: 12, textRank: 3, voiceRank: 7,
   textXp:  totalXpForLevel(24) + Math.floor(xpForLevel(24) * 0.62),
   voiceXp: totalXpForLevel(12) + Math.floor(xpForLevel(12) * 0.35),

@@ -1,8 +1,22 @@
+<div align="center">
+
 # 900LVLBot
 
-A self-hosted Discord levelling bot. It tracks text and voice activity separately, draws level cards and leaderboards in a choice of themes, and gives out roles as members reach levels. Everything is configured from inside Discord.
+**Text and voice levelling for Discord, set up entirely from inside Discord.**
 
-![Level card and leaderboard](docs/banner.png)
+![Node](https://img.shields.io/badge/Node.js-20%2B-22C55E)
+![discord.js](https://img.shields.io/badge/discord.js-14-5865F2)
+![Database](https://img.shields.io/badge/Database-SQLite-3B82F6)
+![Themes](https://img.shields.io/badge/Themes-17-F97316)
+![License](https://img.shields.io/badge/License-MIT-8B919C)
+
+[Features](#features) · [Setup](#setup) · [Commands](#commands) · [Themes](#themes) · [Troubleshooting](#troubleshooting)
+
+<img src="docs/banner.png" width="100%" alt="900LVLBot">
+
+</div>
+
+---
 
 ## Features
 
@@ -42,7 +56,7 @@ Open the generated link and pick your server.
 ### 3. Install and run
 
 ```bash
-git clone https://github.com/Just900/900LVLBot.git
+git clone https://github.com/Just9OO/900LVLBot.git
 cd 900LVLBot
 npm install
 cp .env.example .env     # add your token and application ID
@@ -166,4 +180,4 @@ Interactions use `command:action:args` custom IDs. The first part selects the co
 
 ## License
 
-MIT
+[MIT](LICENSE)

@@ -169,7 +169,7 @@ async function panel(interaction, page = 'overview', notice = null, ctx = {}) {
   if (page === 'announce') {
     const template = s.levelup_message || DEFAULT_TEMPLATE;
     const preview = renderTemplate(template, {
-      user: '@Nyx', username: 'Nyx', level: '24', type: 'Text', role: 'Veteran', server: guild.name,
+      user: '@900', username: '900', level: '24', type: 'Text', role: 'Veteran', server: guild.name,
     });
     embed.setDescription('What happens when someone levels up.')
       .addFields(
