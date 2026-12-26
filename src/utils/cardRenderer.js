@@ -126,8 +126,8 @@ const PAINTERS = {
       ctx.fillRect(-sw / 2, -Math.max(200, h * 0.75), sw, Math.max(400, h * 1.5));
       ctx.restore();
     };
-    slash(524, 8, t.primary);
-    slash(547.5, 3, mix(t.primary, t.bg, 0.5));
+    slash(524, 8, rgba(t.primary, 0.24));
+    slash(547.5, 3, rgba(t.primary, 0.14));
 
     const dy = (Math.min(h, 400) - 260) / 2 + (h > 400 ? (h - 400) / 2 : 0);
     for (const [ex, ey, er, ea] of [
@@ -273,7 +273,7 @@ const PAINTERS = {
     };
     bar(585, 34, rgba(t.primary, 0.14));
     bar(626, 10, rgba(t.secondary, 0.35));
-    bar(644, 4, rgba(t.primary, 0.6));
+    bar(644, 4, rgba(t.primary, 0.3));
     ctx.fillStyle = rgba(t.primary, 0.92);
     for (let x = -20; x < w + 20; x += 30) {
       ctx.beginPath();
@@ -405,11 +405,11 @@ function drawBackground(ctx, w, h, t, radius = 22) {
   // Left edge stripe
   const stripe = ctx.createLinearGradient(0, 0, 0, h);
   stripe.addColorStop(0, t.primary); stripe.addColorStop(1, t.secondary);
-  ctx.fillStyle = stripe; ctx.fillRect(0, 0, 7, h);
+  ctx.fillStyle = stripe; ctx.fillRect(0, 0, 5, h);
   ctx.restore();
 
   roundRect(ctx, 1, 1, w - 2, h - 2, radius);
-  ctx.strokeStyle = t.primary; ctx.lineWidth = 2; ctx.stroke();
+  ctx.strokeStyle = rgba(t.primary, 0.55); ctx.lineWidth = 2; ctx.stroke();
 }
 
 // Components
@@ -454,6 +454,63 @@ function drawBadge(ctx, text, x, y, t, h = 26) {
   drawSpaced(ctx, label, x + pad, y + h / 2 + 4, sp);
 }
 
+/** A small filled label. Returns its width so chips can be laid out in a row. */
+function drawChip(ctx, text, x, y, color, t, h = 24) {
+  ctx.font = `bold 11px ${BODY}`;
+  const w = spacedWidth(ctx, text, 1.5) + 24;
+  roundRect(ctx, x, y, w, h, 7);
+  ctx.fillStyle = rgba(color, 0.16); ctx.fill();
+  ctx.fillStyle = mix(color, t.text, 0.35); ctx.textAlign = 'left';
+  drawSpaced(ctx, text, x + 12, y + h / 2 + 4, 1.5);
+  return w;
+}
+
+/** The glass panel behind a level number. */
+function drawTile(ctx, x, y, w, h, color, t) {
+  roundRect(ctx, x, y, w, h, 18);
+  ctx.fillStyle = rgba(t.bg, t.isLight ? 0.72 : 0.62); ctx.fill();
+  roundRect(ctx, x + 0.75, y + 0.75, w - 1.5, h - 1.5, 17);
+  ctx.strokeStyle = rgba(color, 0.45); ctx.lineWidth = 1.5; ctx.stroke();
+  roundRect(ctx, x + w / 2 - 20, y, 40, 4, 2);
+  ctx.fillStyle = color; ctx.fill();
+}
+
+/** A large glowing number centred on x. */
+function drawBigNumber(ctx, value, x, baseline, maxW, size, color, t) {
+  ctx.save();
+  ctx.shadowColor = color; ctx.shadowBlur = t.isLight ? 8 : 20;
+  ctx.fillStyle = color;
+  fitFont(ctx, String(value), maxW, size, 32, DISPLAY);
+  ctx.textAlign = 'center';
+  ctx.fillText(String(value), x, baseline);
+  ctx.restore();
+}
+
+/** Label on the left, XP and percentage on the right, bar underneath. */
+function drawXpRow(ctx, { label, x, y, w, level, xp, color, partner, t }) {
+  const cur = xpInCurrentLevel(xp), max = xpForLevel(level);
+  const part = max > 0 ? Math.max(0, Math.min(cur / max, 1)) : 0;
+  ctx.textAlign = 'left'; ctx.fillStyle = color; ctx.font = `bold 12px ${BODY}`;
+  drawSpaced(ctx, label, x, y, 3);
+  ctx.textAlign = 'right'; ctx.fillStyle = t.text; ctx.font = `bold 12px ${BODY}`;
+  const pct = `${Math.floor(part * 100)}%`;
+  ctx.fillText(pct, x + w, y);
+  const pctW = ctx.measureText(pct).width;
+  ctx.fillStyle = t.muted; ctx.font = `12px ${BODY}`;
+  ctx.fillText(`${cur.toLocaleString()} / ${max.toLocaleString()} XP`, x + w - pctW - 12, y);
+  ctx.textAlign = 'left';
+  drawBar(ctx, x, y + 9, w, 14, part, color, partner, t);
+}
+
+function drawName(ctx, username, x, y, maxW, t) {
+  ctx.textAlign = 'left'; ctx.fillStyle = t.text;
+  const name = username.toUpperCase();
+  fitFont(ctx, name, maxW, 42, 22, DISPLAY, '', 2);
+  const shown = truncateSpaced(ctx, name, maxW, 2);
+  drawSpaced(ctx, shown, x, y, 2);
+  return spacedWidth(ctx, shown, 2);
+}
+
 function drawBar(ctx, x, y, w, h, progress, color, partner, t) {
   const r = h / 2, p = Math.max(0, Math.min(progress, 1));
 
@@ -490,56 +547,36 @@ async function drawLevelCard(ctx, options, H) {
 
   drawBackground(ctx, W, H, t);
 
-  const avatarSize = 124;
-  await drawAvatar(ctx, avatarUrl, 42, (H - avatarSize) / 2, avatarSize, t, username);
+  const avatarSize = 128;
+  await drawAvatar(ctx, avatarUrl, 40, (H - avatarSize) / 2, avatarSize, t, username);
 
-  const cx0 = 196, barW = 430;
+  const cx0 = 198, barW = 436;
 
-  ctx.textAlign = 'left';
-  ctx.fillStyle = t.text;
-  const nameSp = 2, name = username.toUpperCase();
-  fitFont(ctx, name, barW, 42, 22, DISPLAY, '', nameSp);
-  const shown = truncateSpaced(ctx, name, barW, nameSp);
-  drawSpaced(ctx, shown, cx0, 62, nameSp);
+  const nw = drawName(ctx, username, cx0, 66, barW - 60, t);
   if (discriminator && discriminator !== '0') {
-    const nw = spacedWidth(ctx, shown, nameSp);
     ctx.fillStyle = t.muted; ctx.font = `16px ${BODY}`;
-    ctx.fillText(`#${discriminator}`, cx0 + nw + 8, 62);
+    ctx.fillText(`#${discriminator}`, cx0 + nw + 8, 66);
   }
 
-  ctx.fillStyle = t.muted; ctx.font = `bold 12px ${BODY}`;
-  drawSpaced(ctx, `TEXT #${textRank}   ·   VOICE #${voiceRank}`, cx0, 88, 3);
+  let x = cx0;
+  x += drawChip(ctx, `TEXT RANK #${textRank}`, x, 82, t.primary, t) + 8;
+  x += drawChip(ctx, `VOICE RANK #${voiceRank}`, x, 82, t.secondary, t) + 8;
+  if (options.roleBadge) drawBadge(ctx, options.roleBadge, x, 82, t, 24);
 
-  const stat = (label, y, level, xp, color, partner) => {
-    const cur = xpInCurrentLevel(xp), max = xpForLevel(level);
-    ctx.fillStyle = color; ctx.font = `bold 12px ${BODY}`;
-    drawSpaced(ctx, label, cx0, y - 8, 3);
-    drawBar(ctx, cx0, y, barW, 14, max > 0 ? cur / max : 0, color, partner, t);
-    ctx.fillStyle = t.muted; ctx.font = `12px ${BODY}`; ctx.textAlign = 'left';
-    ctx.fillText(`${cur.toLocaleString()} / ${max.toLocaleString()} XP`, cx0, y + 32);
+  drawXpRow(ctx, { label: 'TEXT', x: cx0, y: 148, w: barW, level: textLevel, xp: textXp, color: t.primary, partner: t.secondary, t });
+  drawXpRow(ctx, { label: 'VOICE', x: cx0, y: 208, w: barW, level: voiceLevel, xp: voiceXp, color: t.secondary, partner: t.primary, t });
+
+  const tile = (label, level, left, color) => {
+    drawTile(ctx, left, 44, 102, 192, color, t);
+    const mid = left + 51;
+    ctx.fillStyle = t.text; ctx.font = `bold 12px ${BODY}`;
+    drawSpaced(ctx, label, mid, 78, 4, 'center');
+    drawBigNumber(ctx, level, mid, 174, 86, 84, color, t);
+    ctx.fillStyle = t.muted; ctx.font = `bold 11px ${BODY}`;
+    drawSpaced(ctx, 'LEVEL', mid, 212, 4, 'center');
   };
-  stat('TEXT',  134, textLevel,  textXp,  t.primary,   t.secondary);
-  stat('VOICE', 202, voiceLevel, voiceXp, t.secondary, t.primary);
-
-  const num = (label, level, centerX, color) => {
-    ctx.fillStyle = t.text; ctx.font = `bold 13px ${BODY}`;
-    drawSpaced(ctx, label, centerX, 84, 6, 'center');
-
-    ctx.save();
-    ctx.shadowColor = color; ctx.shadowBlur = t.isLight ? 12 : 26;
-    ctx.fillStyle = color;
-    fitFont(ctx, String(level), 100, 96, 44, DISPLAY);
-    ctx.textAlign = 'center';
-    ctx.fillText(String(level), centerX, 176);
-    ctx.restore();
-
-    ctx.fillStyle = mix(color, t.text, 0.25); ctx.font = `bold 11px ${BODY}`;
-    drawSpaced(ctx, 'LEVEL', centerX, 204, 5, 'center');
-  };
-  num('TEXT',  textLevel,  708, t.primary);
-  num('VOICE', voiceLevel, 818, t.secondary);
-
-  if (options.roleBadge) drawBadge(ctx, options.roleBadge, cx0, H - 40, t);
+  tile('TEXT', textLevel, 660, t.primary);
+  tile('VOICE', voiceLevel, 772, t.secondary);
 }
 
 async function generateLevelCard(options) {
@@ -566,42 +603,22 @@ async function generateLevelUpCard(options) {
   const main  = isVoice ? t.secondary : t.primary;
   const other = isVoice ? t.primary   : t.secondary;
 
-  await drawAvatar(ctx, avatarUrl, 42, 68, 124, t, username);
+  await drawAvatar(ctx, avatarUrl, 40, 66, 128, t, username);
 
-  const cx0 = 196, barW = 430;
+  const cx0 = 198, barW = 436;
 
-  ctx.textAlign = 'left'; ctx.fillStyle = main; ctx.font = `22px ${DISPLAY}`;
-  drawSpaced(ctx, 'LEVEL UP', cx0, 50, 6);
+  drawChip(ctx, isVoice ? 'VOICE LEVEL UP' : 'TEXT LEVEL UP', cx0, 40, main, t);
+  drawName(ctx, username, cx0, 116, barW, t);
+  if (options.roleBadge) drawBadge(ctx, options.roleBadge, cx0, 132, t, 24);
 
-  ctx.fillStyle = t.text;
-  const nameSp = 2, name = username.toUpperCase();
-  fitFont(ctx, name, 400, 44, 24, DISPLAY, '', nameSp);
-  drawSpaced(ctx, truncateSpaced(ctx, name, 400, nameSp), cx0, 98, nameSp);
+  drawXpRow(ctx, { label: 'NEXT LEVEL', x: cx0, y: 198, w: barW, level, xp, color: main, partner: other, t });
 
+  drawTile(ctx, 660, 34, 214, 192, main, t);
   ctx.fillStyle = t.muted; ctx.font = `bold 12px ${BODY}`;
-  drawSpaced(ctx, isVoice ? 'VOICE LEVEL REACHED' : 'TEXT LEVEL REACHED', cx0, 128, 3);
-
-  const cur = xpInCurrentLevel(xp), max = xpForLevel(level);
-  drawBar(ctx, cx0, 146, barW, 14, max > 0 ? cur / max : 0, main, other, t);
-  ctx.fillStyle = t.muted; ctx.font = `12px ${BODY}`; ctx.textAlign = 'left';
-  drawSpaced(ctx, `${cur.toLocaleString()} / ${max.toLocaleString()} XP TO NEXT LEVEL`, cx0, 181, 1);
-
-  if (options.roleBadge) drawBadge(ctx, options.roleBadge, cx0, 200, t);
-
-  const numCx = 760;
-  ctx.fillStyle = t.text; ctx.font = `bold 14px ${BODY}`;
-  drawSpaced(ctx, 'LEVEL', numCx, 50, 8, 'center');
-
-  ctx.save();
-  ctx.shadowColor = main; ctx.shadowBlur = t.isLight ? 14 : 30;
-  ctx.fillStyle = main;
-  fitFont(ctx, String(level), 210, 160, 70, DISPLAY);
-  ctx.textAlign = 'center';
-  ctx.fillText(String(level), numCx, 200);
-  ctx.restore();
-
-  ctx.fillStyle = mix(main, t.text, 0.25); ctx.font = `bold 11px ${BODY}`;
-  drawSpaced(ctx, 'NEW RANK UNLOCKED', numCx, 228, 4, 'center');
+  drawSpaced(ctx, level > 0 ? `LEVEL ${level - 1}  →` : 'NEW', 767, 68, 3, 'center');
+  drawBigNumber(ctx, level, 767, 178, 180, 120, main, t);
+  ctx.fillStyle = t.text; ctx.font = `bold 11px ${BODY}`;
+  drawSpaced(ctx, 'LEVEL REACHED', 767, 208, 4, 'center');
 
   return canvas.encode('png');
 }
@@ -646,23 +663,33 @@ async function generateLeaderboardCard(entries, type, themeOrSettings, { offset 
       ctx.strokeStyle = rgba(medal, 0.6 - i * 0.14); ctx.lineWidth = 1.5; ctx.stroke();
     }
 
-    ctx.font = `26px ${DISPLAY}`; ctx.textAlign = 'left';
+    const mid = y + rowH / 2;
+    roundRect(ctx, 28, mid - 22, 54, 44, 10);
+    ctx.fillStyle = medal ? rgba(medal, 0.18) : rgba(t.text, 0.06); ctx.fill();
+    ctx.font = `22px ${DISPLAY}`; ctx.textAlign = 'center';
     ctx.fillStyle = medal || t.muted;
-    ctx.fillText(`#${offset + i + 1}`, 34, y + rowH / 2 + 9);
+    ctx.fillText(`#${offset + i + 1}`, 55, mid + 8);
 
     const tag = e.tag || `User ${String(e.user_id).slice(-4)}`;
-    await drawAvatar(ctx, null, 98, y + rowH / 2 - 22, 44, { ...t, primary: medal || main }, tag, avatars[i]);
+    await drawAvatar(ctx, null, 98, mid - 22, 44, { ...t, primary: medal || main }, tag, avatars[i]);
 
     ctx.fillStyle = t.text; ctx.font = `bold 18px ${BODY}`; ctx.textAlign = 'left';
-    ctx.fillText(tag.length > 26 ? tag.slice(0, 25) + '…' : tag, 155, y + rowH / 2 + 2);
+    ctx.fillText(tag.length > 26 ? tag.slice(0, 25) + '…' : tag, 158, mid + 1);
 
-    ctx.fillStyle = t.muted; ctx.font = `15px ${BODY}`; ctx.textAlign = 'right';
-    ctx.fillText(e.period_xp != null
-      ? `+${e.period_xp.toLocaleString()} XP  ·  Level ${lvl}`
-      : `Level ${lvl}  ·  ${xp.toLocaleString()} XP`, 866, y + rowH / 2 + 2);
+    // level pill on the right, XP beside it
+    const pill = `LV ${lvl}`;
+    ctx.font = `bold 13px ${BODY}`;
+    const pw = ctx.measureText(pill).width + 22;
+    roundRect(ctx, 866 - pw, mid - 18, pw, 24, 7);
+    ctx.fillStyle = rgba(medal || main, 0.18); ctx.fill();
+    ctx.fillStyle = mix(medal || main, t.text, 0.3); ctx.textAlign = 'center';
+    ctx.fillText(pill, 866 - pw / 2, mid - 1);
+
+    ctx.fillStyle = t.muted; ctx.font = `14px ${BODY}`; ctx.textAlign = 'right';
+    ctx.fillText(e.period_xp != null ? `+${e.period_xp.toLocaleString()} XP` : `${xp.toLocaleString()} XP`, 866 - pw - 12, mid - 1);
 
     const curXp = xpInCurrentLevel(xp), maxXp = xpForLevel(lvl);
-    drawBar(ctx, 155, y + rowH - 22, 711, 8, maxXp > 0 ? curXp / maxXp : 0, main, other, t);
+    drawBar(ctx, 158, y + rowH - 21, 708, 6, maxXp > 0 ? curXp / maxXp : 0, main, other, t);
   }
 
   return canvas.encode('png');

@@ -16,7 +16,7 @@
  */
 function checkHealth({ levelRoles, roleInfo, bot, settings, channel }) {
   const out = [];
-  const label = r => `${r.type === 'voice' ? '' : ''} L${r.level} ${r.role_name}`;
+  const label = r => `${r.type === 'voice' ? 'Voice' : 'Text'} L${r.level} ${r.role_name}`;
 
   if (!levelRoles.length) {
     out.push({ severity: 'tip', text: 'No reward roles yet. Open **/config → Rewards & Roles** and press **Create default roles**.' });
